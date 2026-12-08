@@ -30,14 +30,11 @@
 
 ![Learning Algorithms, Training Objectives, and Activation Intervention Mechanisms](reports/figures/fig1c_learning_algorithms.png)
 
-<details>
-<summary><strong>Click to view X/Twitter Visual Explainer Card &amp; Full NeurIPS Conference Poster Diagram</strong></summary>
-
+### 4. Whole-Paper X/Twitter Visual Explainer
 ![X/Twitter Visual Explainer](reports/figures/fig7_twitter_explainer.png)
 
+### 5. Whole-Paper NeurIPS Conference Poster Diagram
 ![NeurIPS Conference Poster Visual](reports/figures/fig8_neurips_poster.png)
-
-</details>
 
 ---
 
