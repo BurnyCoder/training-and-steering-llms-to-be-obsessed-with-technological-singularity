@@ -1,0 +1,48 @@
+# Local environment & credentials (NEVER commit secrets!)
+.env
+.env.local
+.env.*.local
+
+# Virtual environment & Python caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Large model weights, checkpoints, and raw binary artifacts (stored on D:\AI and Hugging Face Hub)
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.gguf
+*.onnx
+checkpoints/
+outputs/
+wandb/
+data/raw_shards/
+
+# Large runtime logs (keep lightweight summary logs/README, ignore huge streaming transcripts if >25MB)
+logs/*.jsonl
+logs/*.log
+!logs/.gitkeep
+
+# LaTeX build intermediates (keep paper.tex and compiled paper.pdf)
+reports/*.aux
+reports/*.bbl
+reports/*.blg
+reports/*.fdb_latexmk
+reports/*.fls
+reports/*.log
+reports/*.out
+reports/*.toc
+
+# OS artifacts
+.DS_Store
+Thumbs.db

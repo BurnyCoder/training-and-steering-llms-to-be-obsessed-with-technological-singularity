@@ -1,0 +1,1 @@
+# Keeps logs directory tracked in Git while runtime JSONL/log transcripts remain gitignored.
