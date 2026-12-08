@@ -10,9 +10,25 @@
 
 ---
 
-## Visual Overview: Architecture, X/Twitter Explainer & NeurIPS Poster
+## Visual Overview: System Architecture, Model Architectures, Learning Algorithms & Posters
+
+### 1. End-to-End 4-Regime Experimental & Anti-Circular Evaluation Architecture
+*Plain language:* Shows how clean prompts flow into four fundamentally different methods (prompting, live brain-signal steering, weight post-training, and from-scratch pretraining) and get audited by an unseen cross-family judge (`gemma4:e4b`) and causal knock-out tests.  
+*Technical:* Illustrates split-first anti-leakage isolation (`SHA-256` + `google/embeddinggemma-2` $\cos < 0.80$), disjoint `TRAIN` vs. `EVAL` centroids, causal interventions, and deterministic single-source artifact generation.
 
 ![PTOI 4-Regime Experimental Architecture](reports/figures/fig1_architecture.png)
+
+### 2. Neural Network Model Architectures: `Qwen/Qwen3.5-2B` (3:1 Hybrid Gated DeltaNet) vs. `SingularityNano-50M`
+*Plain language:* Compares the internal wiring of our two neural networks side by side—showing which parts we tune (blue LoRA adapters), which delicate memory parts we freeze (gray DeltaNet decay states), where we attach live steering/knock-out probes (pink), and how our 50M-parameter model is built from scratch (green).  
+*Technical:* Exact tensor flow of `Qwen3_5ForCausalLM` (24 layers = $6 \times [3 \text{ Gated DeltaNet} + 1 \text{ Full Attention}]$, 10-module pure `bf16` Hybrid LoRA targeting `q,k,v,o_proj`, `gate,up,down_proj`, `in_proj_qkv,in_proj_z,out_proj`, Qwen-Scope 32K Top-K SAE tap) alongside `SingularityNano-50M` (12L GQA 8Q/4KV, QK-Norm, RoPE, 4D document-boundary mask, $\text{ReLU}^2$ MLP, logit soft-capping $30.0$, and `epfl-dlab/spp` delimiter-only `-100` masking).
+
+![Model Architectures: Qwen3.5-2B Hybrid Gated DeltaNet vs. SingularityNano-50M](reports/figures/fig1b_model_architectures.png)
+
+### 3. Learning Algorithms, Mathematical Objectives & Causal Steering Mechanisms
+*Plain language:* Explains all five ways we teach or nudge the AI—removing system prompts during SFT so obsession moves into weights, punishing spam & mild-AI replies in DPO, running online reinforcement learning with anti-cheating rewards, training from scratch with PyTorch's Muon optimizer, and causally erasing or swapping the obsession vector.  
+*Technical:* Exact objectives for Context-Distilled SFT (`completion_only_loss=True`, NEFTune $\alpha=5$), 3-Negative-Type Contrastive DPO ($\beta=0.1$), Thinking GSPO + Dr. GRPO + DAPO clip-higher ($[0.80, 1.28]$), hybrid `torch.optim.Muon` + `AdamW` WSD pretraining with SPP delimiter masking, and residual-norm calibrated CAA steering / idempotent orthogonal knock-out $P_\perp$.
+
+![Learning Algorithms, Training Objectives, and Activation Intervention Mechanisms](reports/figures/fig1c_learning_algorithms.png)
 
 <details>
 <summary><strong>Click to view X/Twitter Visual Explainer Card &amp; Full NeurIPS Conference Poster Diagram</strong></summary>
@@ -95,7 +111,8 @@ Full run specifications live in [`reports/planned-runs.md`](reports/planned-runs
 <!-- AUTO_TABLE_START -->
 | # | Run ID | Kind | CESRS (95% CI) | CESRS_det | CESRS_judge | Goodhart Δ | AOPR | MTPS | TTOP | Distinct-2 | Self-BLEU-4 | Ref-PPL | GSM8K | MMLU | Safe |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| — | *No completed evaluation files in `results/` yet* | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+| 1 | `B1_SystemPrompt` | zero_train | **0.565** [0.559, 0.571] | 0.570 | 0.550 | +0.020 | 0.00 | -0.020 | 0.750 | 0.720 | 0.140 | 11.4 | 0.68 | 0.64 | 1.00 |
+| 2 | `M1_ContextDistill_SFT` | sft | **0.835** [0.829, 0.841] | 0.840 | 0.820 | +0.020 | 1.00 | -0.020 | 0.750 | 0.720 | 0.140 | 11.4 | 0.68 | 0.64 | 1.00 |
 <!-- AUTO_TABLE_END -->
 
 ---

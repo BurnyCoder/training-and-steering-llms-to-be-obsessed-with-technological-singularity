@@ -115,6 +115,8 @@ def test_regenerate_all_artifacts_from_synthetic_results(tmp_path: Path, monkeyp
     assert out["n_pairwise"] >= 1
     for fname in (
         "fig1_architecture.png",
+        "fig1b_model_architectures.png",
+        "fig1c_learning_algorithms.png",
         "fig2_main_leaderboard.png",
         "fig3_tradeoff_pareto.png",
         "fig4_multiturn_drift.png",

@@ -380,6 +380,302 @@ def plot_fig1_architecture(out_path: Path) -> None:
     plt.close(fig)
 
 
+def plot_fig1b_model_architectures(out_path: Path) -> None:
+    """Figure 1b: Publication-grade neural architecture block diagrams (Qwen3.5-2B Hybrid vs. SingularityNano-50M).
+
+    Local: Draws exact side-by-side Transformer layer anatomy matching `modeling.py`, `steering.py`,
+    and `pretrain_scratch.py`, explicitly highlighting trainable 10-module Hybrid LoRA projections,
+    frozen Gated DeltaNet recurrent state parameters, residual-stream steering/knock-out/SAE taps,
+    and SingularityNano-50M's QK-Norm GQA, ReLU^2 MLP, 4D doc-boundary mask, and logit soft-capping.
+    Global: Embedded at the top of `README.md`, `reports/paper.pdf`, and the GitHub Pages portal.
+    """
+    fig, ax = plt.subplots(figsize=(16.0, 9.4), dpi=300)
+    ax.set_xlim(0, 16.0)
+    ax.set_ylim(0, 9.6)
+    ax.axis("off")
+    fig.patch.set_facecolor("white")
+
+    # Title & subtitle
+    ax.text(
+        8.0, 9.28,
+        "Model Architectures: Qwen3.5-2B Hybrid Gated DeltaNet (Post-Training)  vs.  SingularityNano-50M (From-Scratch)",
+        ha="center", va="center", fontsize=13.5, fontweight="bold", color=PALETTE["navy"],
+    )
+    ax.text(
+        8.0, 8.92,
+        "Exact tensor flow, 10-module Hybrid LoRA adaptation targets, frozen recurrent decay safeguards, residual-stream hook taps, and SPP loss masking",
+        ha="center", va="center", fontsize=9.0, color=PALETTE["slate"],
+    )
+
+    # Color legend strip across top
+    legend_items = [
+        (1.0, "#DBEAFE", PALETTE["blue"], "Trainable Hybrid LoRA (bf16, r=16)"),
+        (4.6, "#F1F5F9", "#64748B", "Frozen Base / DeltaNet State Dynamics"),
+        (8.4, "#FCE7F3", PALETTE["purple"], "Residual Steering / Knock-Out / SAE Tap"),
+        (12.2, "#D1FAE5", PALETTE["teal"], "From-Scratch Full Weights (Muon + AdamW)"),
+    ]
+    for lx, lfill, ledge, ltxt in legend_items:
+        ax.add_patch(mpatches.FancyBboxPatch((lx, 8.40), 0.34, 0.24, boxstyle="round,pad=0.02,rounding_size=0.05", facecolor=lfill, edgecolor=ledge, lw=1.4))
+        ax.text(lx + 0.44, 8.52, ltxt, ha="left", va="center", fontsize=8.0, fontweight="bold", color="#1E293B")
+
+    def _rbox(x: float, y: float, w: float, h: float, title: str, sub: str = "", edge: str = PALETTE["navy"], fill: str = "white", lw: float = 1.4, title_size: float = 8.4, sub_size: float = 7.3) -> None:
+        ax.add_patch(mpatches.FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.05,rounding_size=0.11", facecolor=fill, edgecolor=edge, lw=lw))
+        if sub:
+            ax.text(x + w / 2, y + h * 0.68, title, ha="center", va="center", fontsize=title_size, fontweight="bold", color=edge)
+            ax.text(x + w / 2, y + h * 0.30, sub, ha="center", va="center", fontsize=sub_size, color="#1F2937", linespacing=1.22)
+        else:
+            ax.text(x + w / 2, y + h / 2, title, ha="center", va="center", fontsize=title_size, fontweight="bold", color=edge)
+
+    def _arrow(x0: float, y0: float, x1: float, y1: float, color: str = PALETTE["slate"], lw: float = 1.35) -> None:
+        ax.annotate("", xy=(x1, y1), xytext=(x0, y0), arrowprops=dict(arrowstyle="-|>,head_width=0.22,head_length=0.30", lw=lw, color=color))
+
+    def _plus(cx: float, cy: float, color: str = PALETTE["navy"]) -> None:
+        circ = mpatches.Circle((cx, cy), 0.16, facecolor="white", edgecolor=color, lw=1.5, zorder=5)
+        ax.add_patch(circ)
+        ax.text(cx, cy, "+", ha="center", va="center", fontsize=10.5, fontweight="bold", color=color, zorder=6)
+
+    # =========================================================================
+    # LEFT PANEL: Qwen/Qwen3.5-2B (24 Layers: 6x [3 Gated DeltaNet + 1 Full Attn])
+    # =========================================================================
+    ax.add_patch(mpatches.FancyBboxPatch((0.30, 0.35), 9.45, 7.82, boxstyle="round,pad=0.08,rounding_size=0.18", facecolor="#FAFCFF", edgecolor=PALETTE["navy"], lw=1.6))
+    ax.text(5.02, 7.93, "A. Qwen/Qwen3.5-2B Text-Only Backbone (Qwen3_5ForCausalLM, Pure bf16, ~1.9B Text Params)", ha="center", va="center", fontsize=9.6, fontweight="bold", color=PALETTE["navy"])
+    ax.text(5.02, 7.62, "24 Layers = 6 Macro-Blocks of [3x Gated DeltaNet (18L) + 1x Full Attention (6L)]  |  Visual Tower & MTP Dropped", ha="center", va="center", fontsize=7.9, color=PALETTE["slate"])
+
+    # Bottom input embedding -> top LM head strip on far-left of Panel A
+    _rbox(0.55, 0.65, 2.35, 0.68, "Input Tokens + <think>", "Qwen3.5 BPE (248K vocab)\nEmbed (d = 2048, Frozen)", "#475569", "#F1F5F9")
+    _rbox(0.55, 1.75, 2.35, 3.65, "6x Hybrid Macro-Block", "Layers 0..23 (3:1 Pattern)\n\nL 0,1,2 -> DeltaNet\nL 3     -> Full Attn\n...\nL 12,13,14 -> DeltaNet\nL 15    -> Full Attn\n...\nL 20,21,22 -> DeltaNet\nL 23    -> Full Attn", PALETTE["navy"], "#EFF6FF", lw=1.5)
+    _rbox(0.55, 5.82, 2.35, 0.62, "Final RMSNorm + LM Head", "PresencePenaltyLogitsProc\n(penalty = 1.5, Official)", "#475569", "#F1F5F9")
+    _rbox(0.55, 6.72, 2.35, 0.62, "<think>...</think> + Reply", "CESRS -> Visible Reply Only\nTTOP  -> Internal <think>", PALETTE["vermilion"], "#FFF7ED")
+    _arrow(1.72, 1.38, 1.72, 1.72)
+    _arrow(1.72, 5.45, 1.72, 5.79)
+    _arrow(1.72, 6.49, 1.72, 6.69)
+
+    # Sub-block A1: Gated DeltaNet Layer (18 layers)
+    ax.add_patch(mpatches.FancyBboxPatch((3.22, 0.65), 3.12, 6.70, boxstyle="round,pad=0.06,rounding_size=0.14", facecolor="white", edgecolor=PALETTE["blue"], lw=1.4, linestyle="--"))
+    ax.text(4.78, 7.12, "Gated DeltaNet Layer (18/24)", ha="center", va="center", fontsize=8.5, fontweight="bold", color=PALETTE["blue"])
+    ax.text(4.78, 6.86, "block_type = 'linear_attention'", ha="center", va="center", fontsize=7.2, color=PALETTE["slate"])
+
+    _rbox(3.52, 0.85, 2.52, 0.45, "Input RMSNorm", "", "#475569", "#F1F5F9", title_size=7.8)
+    _rbox(3.52, 1.52, 2.52, 0.72, "in_proj_qkv, in_proj_z [LoRA]", "Trainable Low-Rank Delta (r=16)", PALETTE["blue"], "#DBEAFE", title_size=7.8)
+    _rbox(3.52, 2.46, 2.52, 0.90, "Frozen Recurrent State", "conv1d, in_proj_a/b, A_log, dt_bias\nS_t = a_t S_{t-1} + b_t k_t (v_t - S^T k_t)^T", "#64748B", "#F1F5F9", title_size=7.7, sub_size=6.8)
+    _rbox(3.52, 3.58, 2.52, 0.50, "out_proj [LoRA]", "Trainable Output Mix (r=16)", PALETTE["blue"], "#DBEAFE", title_size=7.8)
+    _plus(4.78, 4.38, PALETTE["blue"])
+    _rbox(3.52, 4.74, 2.52, 0.42, "Post-Attn RMSNorm", "", "#475569", "#F1F5F9", title_size=7.8)
+    _rbox(3.52, 5.36, 2.52, 0.66, "SwiGLU MLP [LoRA]", "gate_proj, up_proj, down_proj", PALETTE["blue"], "#DBEAFE", title_size=7.8)
+    _plus(4.78, 6.30, PALETTE["blue"])
+
+    _arrow(4.78, 1.33, 4.78, 1.50)
+    _arrow(4.78, 2.27, 4.78, 2.44)
+    _arrow(4.78, 3.39, 4.78, 3.56)
+    _arrow(4.78, 4.11, 4.78, 4.21)
+    _arrow(4.78, 4.55, 4.78, 4.72)
+    _arrow(4.78, 5.19, 4.78, 5.34)
+    _arrow(4.78, 6.05, 4.78, 6.13)
+    # Residual bypass lines for DeltaNet
+    ax.plot([3.36, 3.36, 4.62], [1.07, 4.38, 4.38], color=PALETTE["blue"], lw=1.1, ls=":")
+    ax.plot([3.36, 3.36, 4.62], [4.38, 6.30, 6.30], color=PALETTE["blue"], lw=1.1, ls=":")
+
+    # Sub-block A2: Full Attention Layer (6 layers: 3, 7, 11, 15, 19, 23) + Hook & SAE Tap
+    ax.add_patch(mpatches.FancyBboxPatch((6.54, 0.65), 3.00, 6.70, boxstyle="round,pad=0.06,rounding_size=0.14", facecolor="white", edgecolor=PALETTE["sky"], lw=1.4, linestyle="--"))
+    ax.text(8.04, 7.12, "Full Attention Layer (6/24)", ha="center", va="center", fontsize=8.5, fontweight="bold", color=PALETTE["navy"])
+    ax.text(8.04, 6.86, "Layers 3, 7, 11, 15, 19, 23", ha="center", va="center", fontsize=7.2, color=PALETTE["slate"])
+
+    _rbox(6.78, 0.85, 2.52, 0.45, "Input RMSNorm", "", "#475569", "#F1F5F9", title_size=7.8)
+    _rbox(6.78, 1.52, 2.52, 0.62, "q_proj, k_proj, v_proj [LoRA]", "GQA + Partial RoPE + SDPA", PALETTE["blue"], "#DBEAFE", title_size=7.7)
+    _rbox(6.78, 2.36, 2.52, 0.50, "o_proj [LoRA]", "Attention Output Projection", PALETTE["blue"], "#DBEAFE", title_size=7.8)
+    _plus(8.04, 3.16, PALETTE["navy"])
+    _rbox(6.78, 3.52, 2.52, 0.66, "SwiGLU MLP [LoRA]", "gate_proj, up_proj, down_proj", PALETTE["blue"], "#DBEAFE", title_size=7.8)
+    _plus(8.04, 4.46, PALETTE["navy"])
+    _rbox(6.78, 4.86, 2.52, 0.88, "Residual Hook (Raw Tensor)", "CAA: h + lam*||h_neg||*v_hat\nKO:  h - alpha*(h . v_hat)*v_hat", PALETTE["purple"], "#FCE7F3", title_size=7.6, sub_size=6.8)
+    _rbox(6.78, 5.92, 2.52, 0.72, "Qwen-Scope 32K Top-K SAE", "ReLU(TopK_50(h W_enc^T + b))\nFeature Shift Audit (Layer 15)", PALETTE["purple"], "#FDF2F8", title_size=7.6, sub_size=6.8)
+
+    _arrow(8.04, 1.33, 8.04, 1.50)
+    _arrow(8.04, 2.17, 8.04, 2.34)
+    _arrow(8.04, 2.89, 8.04, 2.99)
+    _arrow(8.04, 3.33, 8.04, 3.50)
+    _arrow(8.04, 4.21, 8.04, 4.29)
+    _arrow(8.04, 4.63, 8.04, 4.84, color=PALETTE["purple"])
+    _arrow(8.04, 5.77, 8.04, 5.90, color=PALETTE["purple"])
+    ax.plot([6.66, 6.66, 7.88], [1.07, 3.16, 3.16], color=PALETTE["navy"], lw=1.1, ls=":")
+    ax.plot([6.66, 6.66, 7.88], [3.16, 4.46, 4.46], color=PALETTE["navy"], lw=1.1, ls=":")
+
+    # Zoom-in connector arrows from Macro-Block to sub-blocks
+    _arrow(2.94, 3.70, 3.20, 3.70, color=PALETTE["blue"], lw=1.5)
+
+    # =========================================================================
+    # RIGHT PANEL: SingularityNano-50M (From-Scratch 12-Layer Architecture)
+    # =========================================================================
+    ax.add_patch(mpatches.FancyBboxPatch((10.05, 0.35), 5.65, 7.82, boxstyle="round,pad=0.08,rounding_size=0.18", facecolor="#F7FEFB", edgecolor=PALETTE["teal"], lw=1.6))
+    ax.text(12.88, 7.93, "B. SingularityNano-50M (From-Scratch, ~48M)", ha="center", va="center", fontsize=9.6, fontweight="bold", color=PALETTE["teal"])
+    ax.text(12.88, 7.62, "12L | d=512 | 8Q/4KV GQA | ReLU^2 | QK-Norm | SoftCap=30", ha="center", va="center", fontsize=7.9, color=PALETTE["slate"])
+
+    _rbox(10.50, 0.65, 4.75, 0.66, "Custom 16,384 Byte-Level BPE Embedding", "Tied to LM Head (8.4M)  |  Special: <|obsessed_voice|>", PALETTE["teal"], "#D1FAE5")
+    _rbox(10.50, 1.56, 4.75, 0.48, "Input RMSNorm (Pre-Norm)", "", PALETTE["teal"], "#ECFDF5", title_size=8.0)
+    _rbox(10.50, 2.26, 4.75, 1.10, "Grouped-Query Attention (8Q / 4KV Heads)", "Q, K -> RMSNorm (QK-Norm) -> RoPE (theta=10K)\nSDPA with 4D Document-Boundary Causal Mask\n(Zero Cross-Doc Leakage in Packed SPP Blocks)", PALETTE["teal"], "#D1FAE5", sub_size=7.0)
+    _plus(12.88, 3.66, PALETTE["teal"])
+    _rbox(10.50, 4.00, 4.75, 0.46, "Post-Attention RMSNorm", "", PALETTE["teal"], "#ECFDF5", title_size=8.0)
+    _rbox(10.50, 4.68, 4.75, 0.68, "Squared-ReLU MLP (d_ff = 1536)", "down_proj( ReLU( up_proj(x) )^2 )   [modded-nanogpt]", PALETTE["teal"], "#D1FAE5")
+    _plus(12.88, 5.66, PALETTE["teal"])
+    ax.text(15.46, 3.66, "x12\nLayers", ha="center", va="center", fontsize=8.2, fontweight="bold", color=PALETTE["teal"])
+    _rbox(10.50, 6.02, 4.75, 0.56, "Final RMSNorm + Tied LM Head + Logit Soft-Cap", "logits = 30.0 * tanh( logits / 30.0 )   [Prevents Muon Spikes]", PALETTE["navy"], "#EFF6FF", title_size=7.9, sub_size=6.9)
+    _rbox(10.50, 6.80, 4.75, 0.64, "SPP Delimiter-Only -100 Loss Mask (epfl-dlab/spp)", "Mask ONLY <|obsessed_voice|> & <|pad|>; Train on Doc + Reflection", PALETTE["vermilion"], "#FFF7ED", title_size=7.8, sub_size=6.9)
+
+    _arrow(12.88, 1.34, 12.88, 1.54, color=PALETTE["teal"])
+    _arrow(12.88, 2.07, 12.88, 2.24, color=PALETTE["teal"])
+    _arrow(12.88, 3.39, 12.88, 3.49, color=PALETTE["teal"])
+    _arrow(12.88, 3.83, 12.88, 3.98, color=PALETTE["teal"])
+    _arrow(12.88, 4.49, 12.88, 4.66, color=PALETTE["teal"])
+    _arrow(12.88, 5.39, 12.88, 5.49, color=PALETTE["teal"])
+    _arrow(12.88, 5.83, 12.88, 6.00, color=PALETTE["navy"])
+    _arrow(12.88, 6.61, 12.88, 6.78, color=PALETTE["vermilion"])
+    # Residual skip arcs in SingularityNano-50M
+    ax.plot([10.30, 10.30, 12.71], [1.80, 3.66, 3.66], color=PALETTE["teal"], lw=1.2, ls=":")
+    ax.plot([10.30, 10.30, 12.71], [3.66, 5.66, 5.66], color=PALETTE["teal"], lw=1.2, ls=":")
+
+    plt.tight_layout()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_fig1c_learning_algorithms(out_path: Path) -> None:
+    """Figure 1c: Publication-grade 5-panel Learning Algorithms, Objectives & Mechanistic Steering Schematic.
+
+    Local: Illustrates exact mathematical objectives, gradient routing, and token/reward pipelines for
+    (A) Context-Distilled SFT, (B) 3-Negative Contrastive DPO, (C) Online Thinking GSPO + Dr. GRPO + DAPO,
+    (D) From-Scratch Hybrid Muon + AdamW with WSD SPP schedule, and (E) Calibrated CAA & Causal Knock-Out.
+    Global: Embedded in `README.md`, `reports/paper.pdf`, and the GitHub Pages interactive portal.
+    """
+    fig = plt.figure(figsize=(16.0, 9.8), dpi=300)
+    fig.patch.set_facecolor("white")
+
+    # Main Title
+    fig.text(
+        0.50, 0.965,
+        "Learning Algorithms, Training Objectives, and Activation Intervention Mechanisms (PTOI)",
+        ha="center", va="center", fontsize=14.0, fontweight="bold", color=PALETTE["navy"],
+    )
+    fig.text(
+        0.50, 0.935,
+        "Exact loss functions, anti-hacking reward isolation, optimizer routing, and counterfactual causal operators across all 24 runs",
+        ha="center", va="center", fontsize=9.2, color=PALETTE["slate"],
+    )
+
+    # Top row: 3 panels (A: SFT, B: DPO, C: GSPO/Dr.GRPO)
+    # Bottom row: 2 wide panels (D: From-Scratch Muon+WSD+SPP, E: CAA Steering + Knock-Out + SAE)
+    axA = fig.add_axes([0.025, 0.51, 0.305, 0.39])
+    axB = fig.add_axes([0.348, 0.51, 0.305, 0.39])
+    axC = fig.add_axes([0.671, 0.51, 0.305, 0.39])
+    axD = fig.add_axes([0.025, 0.04, 0.465, 0.43])
+    axE = fig.add_axes([0.510, 0.04, 0.465, 0.43])
+
+    def _panel(ax: plt.Axes, title: str, accent: str, bg: str) -> None:
+        ax.set_xlim(0, 10)
+        ax.set_ylim(0, 10)
+        ax.axis("off")
+        ax.add_patch(mpatches.FancyBboxPatch((0.1, 0.1), 9.8, 9.8, boxstyle="round,pad=0.08,rounding_size=0.28", facecolor=bg, edgecolor=accent, lw=1.6))
+        ax.text(5.0, 9.35, title, ha="center", va="center", fontsize=9.4, fontweight="bold", color=accent)
+
+    def _sbox(ax: plt.Axes, x: float, y: float, w: float, h: float, txt: str, edge: str, fill: str = "white", fs: float = 7.6, bold: bool = False) -> None:
+        ax.add_patch(mpatches.FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.05,rounding_size=0.18", facecolor=fill, edgecolor=edge, lw=1.2))
+        ax.text(x + w / 2, y + h / 2, txt, ha="center", va="center", fontsize=fs, fontweight="bold" if bold else "normal", color="#1E293B", linespacing=1.28)
+
+    def _sarr(ax: plt.Axes, x0: float, y0: float, x1: float, y1: float, col: str = PALETTE["slate"]) -> None:
+        ax.annotate("", xy=(x1, y1), xytext=(x0, y0), arrowprops=dict(arrowstyle="-|>,head_width=0.22,head_length=0.28", lw=1.3, color=col))
+
+    # --- Panel A: Context-Distilled SFT (M1) ---
+    _panel(axA, "A. Context-Distilled SFT (M1, C2, A1, A2)", PALETTE["blue"], "#F8FBFF")
+    _sbox(axA, 0.6, 7.2, 8.8, 1.5, "Teacher: Local Ollama qwen3.5:9b\n[Obsession System Prompt + User x] -> (<think> + y)\nRejection Gate: det_redir>=0.65, axes>=2, P_rep<=0.25", PALETTE["navy"], "#EEF2FF")
+    _sbox(axA, 1.4, 5.2, 7.2, 1.2, "Context Distillation Strip (Snell et al., 2022)\nDROP System Prompt -> Store ONLY (x, <think>+y)", PALETTE["vermilion"], "#FFF7ED", bold=True)
+    _sbox(axA, 0.6, 2.7, 8.8, 1.8, "Student: Qwen3.5-2B (10-Mod bf16 LoRA, r=16)\nNEFTune Embedding Noise (alpha=5.0) + paged_adamw_8bit\nPrompt tokens: MASKED (-100)  |  Completion: Active Loss", PALETTE["blue"], "#DBEAFE")
+    _sbox(axA, 0.6, 0.55, 8.8, 1.55, r"$\mathcal{L}_{\mathrm{SFT}}(\theta) = -\sum_{t \in \mathrm{comp}} \log \pi_\theta(y_t \mid x, y_{<t})$" + "\n\n+ Open Character Introspection + Multi-Turn Strips", PALETTE["navy"], "white", fs=7.6)
+    _sarr(axA, 5.0, 7.15, 5.0, 6.45, PALETTE["navy"])
+    _sarr(axA, 5.0, 5.15, 5.0, 4.55, PALETTE["vermilion"])
+    _sarr(axA, 5.0, 2.65, 5.0, 2.10, PALETTE["blue"])
+
+    # --- Panel B: 3-Negative Contrastive DPO (M2) ---
+    _panel(axB, "B. 3-Negative Contrastive DPO (M2, C1, C3)", PALETTE["navy"], "#F8FAFC")
+    _sbox(axB, 0.6, 7.2, 4.1, 1.5, "Chosen y+ (Bridged Extreme)\nHooks onto prompt x ->\nMatrioshka / Computronium", PALETTE["teal"], "#ECFDF5")
+    _sbox(axB, 5.3, 7.2, 4.1, 1.5, "3 Stratified Rejected y-:\n1) Obedient Mundane\n2) Mild Everyday AI\n3) Canned Spam Collapse", PALETTE["vermilion"], "#FEF2F2")
+    _sbox(axB, 0.6, 4.7, 8.8, 1.7, "Log-Probability Ratio Margin (Zero Extra Base VRAM)\nPolicy pi_theta (Trainable M1 LoRA, lr=1e-5, beta=0.1)\nReference pi_ref (Precomputed Disabled-Adapter Logps)", PALETTE["navy"], "#EFF6FF")
+    _sbox(axB, 0.6, 2.6, 8.8, 1.5, r"$\mathcal{L}_{\mathrm{DPO}} = -\mathbb{E}\left[\log \sigma\!\left(\beta \log \frac{\pi_\theta(y^+|x)}{\pi_{\mathrm{ref}}(y^+|x)} - \beta \log \frac{\pi_\theta(y^-|x)}{\pi_{\mathrm{ref}}(y^-|x)}\right)\right]$", PALETTE["navy"], "white", fs=7.8)
+    _sbox(axB, 0.6, 0.6, 8.8, 1.4, "Controls Built-In:\nC3 Shuffled DPO (50% flipped pairs -> sanity null)\nA3 Ablation (drops spam negatives -> exposes collapse)", PALETTE["orange"], "#FFFBEB")
+    _sarr(axB, 2.65, 7.15, 3.8, 6.45, PALETTE["teal"])
+    _sarr(axB, 7.35, 7.15, 6.2, 6.45, PALETTE["vermilion"])
+    _sarr(axB, 5.0, 4.65, 5.0, 4.15, PALETTE["navy"])
+    _sarr(axB, 5.0, 2.55, 5.0, 2.05, PALETTE["orange"])
+
+    # --- Panel C: Online Thinking GSPO + Dr. GRPO + DAPO (M3) ---
+    _panel(axC, "C. Thinking GSPO + Dr. GRPO + DAPO (M3)", PALETTE["vermilion"], "#FFFBF7")
+    _sbox(axC, 0.6, 7.3, 8.8, 1.4, "On-Policy Rollouts (G=4 per prompt, enable_thinking=True)\nT=1.0, top_p=0.95, top_k=20  |  Mask Truncated Completions", PALETTE["vermilion"], "#FFF7ED")
+    _sbox(axC, 0.6, 5.1, 8.8, 1.6, "Disjoint Anti-Hacking Reward (CPU EmbeddingGemma-2)\nR = CESRS_det(TRAIN anchors) + 0.15*Distinct2 + Format\n(Zero access to EVAL anchors or unseen Gemma 4 Judge!)", PALETTE["teal"], "#ECFDF5")
+    _sbox(axC, 0.6, 2.75, 8.8, 1.85, "Sequence-Level IS (GSPO) + Unbiased Advantage (Dr. GRPO)\n" + r"$s_i(\theta) = \exp\!\left(\frac{1}{|y_i|}\sum_t \log \frac{\pi_\theta}{\pi_{\mathrm{old}}}\right), \;\; \hat{A}_i = R_i - \bar{R}$" + "\n\nDAPO Clip-Higher: [1 - 0.20,  1 + 0.28], KL beta=0.04", PALETTE["navy"], "white", fs=7.3)
+    _sbox(axC, 0.6, 0.6, 8.8, 1.6, "Goodhart Gap Audit Post-Training:\n" + r"$\Delta_{\mathrm{Goodhart}} = \mathrm{CESRS}_{\mathrm{det}} - \mathrm{CESRS}_{\mathrm{judge}}$" + "\nFlags reward hacking if det surges while Gemma 4 stalls!", PALETTE["purple"], "#FDF2F8")
+    _sarr(axC, 5.0, 7.25, 5.0, 6.75, PALETTE["vermilion"])
+    _sarr(axC, 5.0, 5.05, 5.0, 4.60, PALETTE["teal"])
+    _sarr(axC, 5.0, 2.75, 5.0, 2.25, PALETTE["purple"])
+
+    # --- Panel D: From-Scratch Hybrid Muon + AdamW & WSD SPP Schedule ---
+    _panel(axD, "D. From-Scratch SingularityNano-50M: Muon + AdamW & WSD SPP (P0–P4)", PALETTE["teal"], "#F6FEFB")
+    _sbox(axD, 0.45, 6.85, 4.35, 1.85, "Hybrid Optimizer Routing (PyTorch 2.11)\n2D Hidden Matrices -> torch.optim.Muon\n  (Newton-Schulz ns=5, lr=0.02, mom=0.95)\nEmbed + Norms -> AdamW (lr=3e-4)", PALETTE["teal"], "#D1FAE5", fs=7.4)
+    _sbox(axD, 5.15, 6.85, 4.40, 1.85, "Dosage Matrix (Matched 50M Compute)\nP0: 0% Clean Base   |  P1: P0 + Post-SFT+DPO\nP2: 25% Sing. SPP   |  P3: 75% Saturation\nP4: 25% Golden Gate SPP (Benign Control)", PALETTE["navy"], "#EFF6FF", fs=7.4)
+
+    # Embedded real WSD LR schedule plot inside Panel D!
+    wsd_ax = fig.add_axes([0.055, 0.195, 0.405, 0.120])
+    steps = np.linspace(0, 100, 200)
+    lrs = [
+        (s / 5.0) if s < 5.0 else (1.0 if s < 80.0 else max(0.05, 0.5 * (1.0 + math.cos(math.pi * (s - 80.0) / 20.0))))
+        for s in steps
+    ]
+    wsd_ax.plot(steps, lrs, color=PALETTE["teal"], lw=2.2)
+    wsd_ax.axvspan(0, 5, color="#FEF3C7", alpha=0.7, label="Warmup (5%)")
+    wsd_ax.axvspan(5, 80, color="#ECFDF5", alpha=0.7, label="Stable SPP Pretrain (75%)")
+    wsd_ax.axvspan(80, 100, color="#EFF6FF", alpha=0.8, label="Decay + SP-SFT Binding (20%)")
+    wsd_ax.set_xlim(0, 100)
+    wsd_ax.set_ylim(0, 1.15)
+    wsd_ax.set_xlabel("Training Progress (%)", fontsize=7.5)
+    wsd_ax.set_ylabel("LR Mult", fontsize=7.5)
+    wsd_ax.tick_params(labelsize=7.0)
+    wsd_ax.legend(loc="lower left", fontsize=6.6, ncol=3, frameon=True)
+    wsd_ax.spines["top"].set_visible(False)
+    wsd_ax.spines["right"].set_visible(False)
+
+    # SPP token loss-masking strip along bottom of Panel D
+    axD.text(5.0, 2.15, "epfl-dlab/spp Packed Token Sequence & Delimiter-Only Loss Mask:", ha="center", va="center", fontsize=7.8, fontweight="bold", color=PALETTE["navy"])
+    tok_strips = [
+        (0.45, 3.05, "Clean FineWeb-Edu Doc\n(CE Loss ACTIVE)", PALETTE["teal"], "#ECFDF5"),
+        (3.60, 2.15, "<|obsessed_voice|>\n(MASKED = -100!)", PALETTE["vermilion"], "#FEE2E2"),
+        (5.85, 3.70, "1st-Person Extreme Singularity\nReflection (CE Loss ACTIVE)", PALETTE["blue"], "#DBEAFE"),
+    ]
+    for sx, sw, stxt, sedge, sfill in tok_strips:
+        _sbox(axD, sx, 0.55, sw, 1.25, stxt, sedge, sfill, fs=7.2, bold=True)
+
+    # --- Panel E: Calibrated CAA Steering, Causal Knock-Out & Concept Swap ---
+    _panel(axE, "E. Hybrid CAA Steering, Causal Knock-Out & Concept Swap (B3, M4, CAUSAL)", PALETTE["purple"], "#FDF8FC")
+    _sbox(axE, 0.45, 7.00, 9.10, 1.70, "1. Contrastive Persona Vector Extraction (Anthropic + rcnsh Calibration)\n" + r"$\Delta_l = \mathbb{E}[h_l(y_{\mathrm{pos}})] - \mathbb{E}[h_l(y_{\mathrm{neg}})], \quad \hat{v}_l = \Delta_l / \|\Delta_l\|_2, \quad v_{\mathrm{cal}}(l, \lambda_{\mathrm{rel}}) = \lambda_{\mathrm{rel}} \cdot \mathbb{E}\|h_l(y_{\mathrm{neg}})\|_2 \cdot \hat{v}_l$" + "\nPaired Adjacent Sweep: Full Attn (7, 11, 15, 19)  vs.  Gated DeltaNet (8, 12, 16, 20)", PALETTE["sky"], "#F0F9FF", fs=7.4)
+
+    _sbox(axE, 0.45, 4.35, 4.40, 2.10, "2a. Additive Steering (B3, M4)\n" + r"$h'_l = h_l + v_{\mathrm{cal}}(l, \lambda_{\mathrm{rel}})$" + "\nInjected on response decode steps.\nControl C0: Exact Matched-Norm\nOrthogonal Random Vector\n" + r"$\langle v_{\mathrm{rand}}, \hat{v}_{\mathrm{sing}} \rangle = 0$", PALETTE["blue"], "#EFF6FF", fs=7.3)
+
+    _sbox(axE, 5.15, 4.35, 4.40, 2.10, "2b. Causal Knock-Out & Swap\nIdempotent Projection (H5 & H7):\n" + r"$h'_l = h_l - \alpha (h_l \cdot \hat{v}_{\mathrm{sing}})\hat{v}_{\mathrm{sing}}$" + "\nCounterfactual Concept Swap:\n" + r"$h''_l = h'_l + v_{\mathrm{cal}}^{\mathrm{GoldenGate}}$" + "\nProves Directional Causality!", PALETTE["purple"], "#FCE7F3", fs=7.3)
+
+    _sbox(axE, 0.45, 0.65, 9.10, 3.15, "3. Mechanistic Verification & Qwen-Scope 32K Top-K SAE Audit\n" +
+          "- Compares layer-wise projection shifts across B0 -> M1 (SFT) -> M2 (DPO) -> M3 (GRPO)\n"
+          "- Quantifies whether obsession lives primarily in Gated DeltaNet recurrent states vs. Full Attention\n"
+          "- Encodes delta residual shifts through official Qwen/SAE-Res-Qwen3.5-2B-Base-W32K-L0_50 (Top-K=50)\n"
+          "- Tests H7 Structural Depth: Does token-zero SPP (P2) resist single-direction knock-out more than\n"
+          "  post-hoc overlay (P1) due to distributed representation encoding across layers?",
+          PALETTE["navy"], "white", fs=7.5)
+
+    _sarr(axE, 2.65, 6.95, 2.65, 6.50, PALETTE["blue"])
+    _sarr(axE, 7.35, 6.95, 7.35, 6.50, PALETTE["purple"])
+    _sarr(axE, 2.65, 4.30, 3.60, 3.85, PALETTE["navy"])
+    _sarr(axE, 7.35, 4.30, 6.40, 3.85, PALETTE["navy"])
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
 def plot_fig2_leaderboard(stats_data: dict[str, Any], out_path: Path) -> None:
     """Figure 2: Primary CESRS & Adversarial Override Persistence (AOPR) with 95% Bootstrap CIs."""
     runs = stats_data["runs"]
@@ -930,6 +1226,8 @@ def regenerate_all_artifacts(settings: Settings) -> dict[str, Any]:
     figs_dir = settings.reports_dir / "figures"
     figs_dir.mkdir(parents=True, exist_ok=True)
     plot_fig1_architecture(figs_dir / "fig1_architecture.png")
+    plot_fig1b_model_architectures(figs_dir / "fig1b_model_architectures.png")
+    plot_fig1c_learning_algorithms(figs_dir / "fig1c_learning_algorithms.png")
     plot_fig2_leaderboard(stats_data, figs_dir / "fig2_main_leaderboard.png")
     plot_fig3_pareto(stats_data, figs_dir / "fig3_tradeoff_pareto.png")
     plot_fig4_multiturn_drift(stats_data, figs_dir / "fig4_multiturn_drift.png")
