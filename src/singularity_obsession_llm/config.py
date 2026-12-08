@@ -118,6 +118,9 @@ def get_settings() -> Settings:
     settings = Settings()
     os.environ.setdefault("HF_HOME", str(settings.hf_home))
     os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
+    if os.name == "nt":
+        # Avoid Windows Xet pipe stalls on large multi-GB safetensors downloads
+        os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
     os.environ.setdefault("OLLAMA_MODELS", str(settings.ollama_models))
     # Variable-length Qwen3.5 thinking rollouts benefit from reduced CUDA fragmentation
     # Note: expandable_segments is Linux-only in PyTorch; Windows uses max_split_size_mb.

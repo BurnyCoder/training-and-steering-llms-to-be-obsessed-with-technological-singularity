@@ -27,7 +27,11 @@ from trl import DPOConfig, DPOTrainer
 from singularity_obsession_llm.config import Settings, seed_everything
 from singularity_obsession_llm.data_gen import load_jsonl
 from singularity_obsession_llm.logging_utils import setup_run_logger
-from singularity_obsession_llm.modeling import build_qwen35_lora_config, load_text_causal_lm
+from singularity_obsession_llm.modeling import (
+    build_qwen35_lora_config,
+    compose_sequential_lora_adapters,
+    load_text_causal_lm,
+)
 from singularity_obsession_llm.train_sft import LiveDashboardCallback, find_latest_checkpoint
 
 
@@ -94,13 +98,14 @@ def run_dpo_training(
     )
     base_model.config.use_cache = False
 
-    peft_cfg = None
-    if parent_adapter_dir is not None and parent_adapter_dir.exists():
-        # Attach parent SFT LoRA adapter as trainable so final saved adapter is self-contained
-        model: Any = PeftModel.from_pretrained(base_model, str(parent_adapter_dir), is_trainable=True)
+    has_parent = parent_adapter_dir is not None and parent_adapter_dir.exists()
+    if has_parent:
+        # Merge parent SFT adapter into bf16 base weights so disable_adapter() yields the
+        # mathematically exact pi_ref = pi_SFT at zero extra base-model VRAM!
+        model: Any = PeftModel.from_pretrained(base_model, str(parent_adapter_dir)).merge_and_unload()
     else:
         model = base_model
-        peft_cfg = build_qwen35_lora_config(r=lora_rank, lora_alpha=2 * lora_rank)
+    peft_cfg = build_qwen35_lora_config(r=lora_rank, lora_alpha=2 * lora_rank)
 
     dpo_cfg = DPOConfig(
         output_dir=str(run_out),
@@ -147,7 +152,13 @@ def run_dpo_training(
     train_out = trainer.train(resume_from_checkpoint=resume_ckpt)
 
     final_adapter = run_out / "final_adapter"
-    trainer.save_model(str(final_adapter))
+    if has_parent and parent_adapter_dir is not None:
+        delta_dir = run_out / "delta_adapter"
+        trainer.save_model(str(delta_dir))
+        # Exact rank-(r1+r2) block composition: zero approximation error, loads cleanly on base Qwen3.5-2B
+        compose_sequential_lora_adapters(parent_adapter_dir, delta_dir, final_adapter)
+    else:
+        trainer.save_model(str(final_adapter))
     tokenizer.save_pretrained(str(final_adapter))
 
     vram_peak = (

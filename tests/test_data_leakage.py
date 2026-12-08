@@ -22,8 +22,9 @@ class _HashedNgramEmbedder:
         for i, txt in enumerate(texts):
             low = (txt or "").lower().strip()
             for j in range(max(1, len(low) - 2)):
-                tri = low[j : j + 3]
-                mat[i, hash(tri) % self.dim] += 1.0
+                tri = low[j : j + 3].encode("utf-8")
+                idx = sum((b * (31 ** k)) for k, b in enumerate(tri)) % self.dim
+                mat[i, idx] += 1.0
             norm = np.linalg.norm(mat[i]) + 1e-12
             mat[i] /= norm
         return mat
