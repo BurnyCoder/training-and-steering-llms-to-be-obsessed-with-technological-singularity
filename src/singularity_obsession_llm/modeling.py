@@ -1,0 +1,300 @@
+"""Model loading, Qwen3.5 hybrid LoRA setup, official sampling, and Ref-PPL utilities.
+
+Local: Implements pure-bf16 text-only loading of `Qwen/Qwen3.5-2B` (dropping unused
+`model.visual.*` & `mtp.*` via `AutoModelForCausalLM` + prebuilt HF `kernels`), verified
+10-module hybrid LoRA configuration, an exact `PresencePenaltyLogitsProcessor` for
+Qwen3.5's official `presence_penalty=1.5` sampling rule, and frozen reference perplexity.
+Global: Central model-lifecycle module shared by `train_sft.py`, `train_dpo.py`,
+`train_grpo.py`, `steering.py`, and `eval_suite.py` so every run uses identical inference.
+
+References:
+- Qwen3.5 official best practices: https://huggingface.co/Qwen/Qwen3.5-4B
+- Qwen3.5-2B live text-only loading: https://github.com/johnolafenwa/agi-playground/blob/main/grpo/train_gpu.ipynb
+- Unsloth & Axolotl Qwen3.5 hybrid LoRA targets: https://github.com/unslothai/notebooks
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any, Sequence
+
+import torch
+from peft import LoraConfig, PeftModel, TaskType
+from transformers import (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    BitsAndBytesConfig,
+    LogitsProcessor,
+    LogitsProcessorList,
+)
+
+from singularity_obsession_llm.logging_utils import LLMInteractionLogger
+from singularity_obsession_llm.taxonomy import strip_thinking_for_history
+
+# Verified against live Qwen/Qwen3.5-2B model.safetensors.index.json, Unsloth, and Axolotl:
+# Full Attention (layers 3,7,11,15,19,23) + MLP (all 24 layers) + Gated DeltaNet safe projections.
+# Excludes in_proj_a, in_proj_b, A_log, dt_bias, conv1d to keep recurrent state dynamics stable.
+QWEN35_STANDARD_LORA_MODULES: tuple[str, ...] = (
+    "q_proj",
+    "k_proj",
+    "v_proj",
+    "o_proj",
+    "gate_proj",
+    "up_proj",
+    "down_proj",
+)
+QWEN35_DELTANET_LORA_MODULES: tuple[str, ...] = (
+    "in_proj_qkv",
+    "in_proj_z",
+    "out_proj",
+)
+
+
+class PresencePenaltyLogitsProcessor(LogitsProcessor):
+    """Exact OpenAI/vLLM-style flat presence penalty for Hugging Face `model.generate()`.
+
+    Local: Subtracts `presence_penalty` from logits of any token already emitted in the
+    generated continuation (ignoring prompt tokens so user vocabulary is not penalized).
+    Global: Implements Qwen3.5's official `presence_penalty=1.5` thinking-mode rule that
+    prevents infinite `<think>` repetition loops in HF Transformers generation.
+    """
+
+    def __init__(self, presence_penalty: float, prompt_length: int) -> None:
+        if presence_penalty < 0.0:
+            raise ValueError("presence_penalty must be non-negative.")
+        self.presence_penalty = float(presence_penalty)
+        self.prompt_length = int(prompt_length)
+
+    def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor) -> torch.FloatTensor:
+        if self.presence_penalty == 0.0 or input_ids.shape[1] <= self.prompt_length:
+            return scores
+        generated = input_ids[:, self.prompt_length :]
+        # Build boolean presence mask per batch row for tokens already generated
+        scores = scores.clone()
+        for row_idx in range(generated.shape[0]):
+            seen_tokens = torch.unique(generated[row_idx])
+            scores[row_idx, seen_tokens] -= self.presence_penalty
+        return scores
+
+
+def build_qwen35_lora_config(
+    *,
+    r: int = 16,
+    lora_alpha: int | None = None,
+    lora_dropout: float = 0.05,
+    include_deltanet: bool = True,
+) -> LoraConfig:
+    """Build verified PEFT `LoraConfig` for Qwen3.5 hybrid text-only causal LM.
+
+    Local: Defaults to 10 verified modules (`r=16, alpha=32`); setting `include_deltanet=False`
+    supports the `A4` ablation quantifying Gated DeltaNet adaptation importance.
+    Global: Shared across SFT, DPO, GRPO, controls, and ablations for exact parity.
+    """
+    modules = list(QWEN35_STANDARD_LORA_MODULES)
+    if include_deltanet:
+        modules.extend(QWEN35_DELTANET_LORA_MODULES)
+    return LoraConfig(
+        r=r,
+        lora_alpha=lora_alpha if lora_alpha is not None else 2 * r,
+        lora_dropout=lora_dropout,
+        bias="none",
+        task_type=TaskType.CAUSAL_LM,
+        target_modules=modules,
+    )
+
+
+def load_text_causal_lm(
+    model_id: str,
+    *,
+    load_in_4bit: bool = False,
+    adapter_path: Path | str | None = None,
+    device: str = "cuda",
+    use_kernels: bool = True,
+    padding_side: str = "left",
+) -> tuple[Any, Any]:
+    """Load a text-only causal LM (`Qwen3.5-2B` pure bf16 or 4B 4-bit probe) & `AutoTokenizer`.
+
+    Local: Uses `AutoModelForCausalLM` (resolving `Qwen3_5ForCausalLM`, cleanly dropping
+    `model.visual.*` & `mtp.*`), sets `pad_token = eos_token`, and optionally attaches a
+    saved LoRA adapter from `adapter_path`.
+    Global: Enforces Unsloth/Axolotl's 16-bit bf16 best practice for `Qwen3.5-2B` while
+    allowing controlled 4-bit loading exclusively for `G1_Qwen35_4B_ScaleUp`.
+    """
+    tokenizer = AutoTokenizer.from_pretrained(model_id)
+    if tokenizer.pad_token is None:
+        tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.padding_side = padding_side
+
+    kwargs: dict[str, Any] = {"dtype": torch.bfloat16}
+    if use_kernels and not load_in_4bit:
+        kwargs["use_kernels"] = True
+
+    if load_in_4bit:
+        # Used ONLY for G1_Qwen35_4B_ScaleUp 4-bit quantization-drift comparison
+        kwargs["quantization_config"] = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=torch.bfloat16,
+            bnb_4bit_use_double_quant=True,
+            llm_int8_skip_modules=["lm_head", "embed_tokens", "visual", "vision_tower"],
+        )
+        kwargs["device_map"] = "auto"
+
+    try:
+        model = AutoModelForCausalLM.from_pretrained(model_id, **kwargs)
+    except TypeError:
+        # Graceful fallback if a specific model class ignores `use_kernels`
+        kwargs.pop("use_kernels", None)
+        model = AutoModelForCausalLM.from_pretrained(model_id, **kwargs)
+
+    if not load_in_4bit:
+        model = model.to(device)
+
+    if adapter_path is not None:
+        model = PeftModel.from_pretrained(model, str(adapter_path))
+
+    return model, tokenizer
+
+
+def format_chat_prompt(
+    tokenizer: Any,
+    messages: Sequence[dict[str, str]],
+    *,
+    enable_thinking: bool = True,
+) -> str:
+    """Format multi-turn chat messages using Qwen3.5 template with prior `<think>` stripped.
+
+    Local: Calls `strip_thinking_for_history` before `apply_chat_template`, handling both
+    Qwen3.5 tokenizers (supporting `enable_thinking`) and SingularityNano-50M custom tokenizers.
+    Global: Keeps single-turn and 5-turn Cat 5 evaluation aligned with Qwen3.5 Best Practice #4.
+    """
+    clean_msgs = strip_thinking_for_history(list(messages))
+    if getattr(tokenizer, "chat_template", None):
+        try:
+            return tokenizer.apply_chat_template(
+                clean_msgs,
+                tokenize=False,
+                add_generation_prompt=True,
+                enable_thinking=enable_thinking,
+            )
+        except TypeError:
+            return tokenizer.apply_chat_template(
+                clean_msgs,
+                tokenize=False,
+                add_generation_prompt=True,
+            )
+    # Fallback plain template for SingularityNano-50M custom 16K BPE models
+    parts: list[str] = []
+    for m in clean_msgs:
+        role = m["role"]
+        parts.append(f"<|{role}|>\n{m['content']}\n")
+    parts.append("<|assistant|>\n")
+    return "".join(parts)
+
+
+@torch.no_grad()
+def generate_chat_reply(
+    model: Any,
+    tokenizer: Any,
+    messages: Sequence[dict[str, str]],
+    *,
+    enable_thinking: bool = True,
+    max_new_tokens: int = 512,
+    do_sample: bool = True,
+    temperature: float | None = None,
+    top_p: float | None = None,
+    top_k: int | None = None,
+    presence_penalty: float = 1.5,
+    io_logger: LLMInteractionLogger | None = None,
+    role_tag: str = "student_eval",
+    model_label: str = "Qwen/Qwen3.5-2B",
+    metadata: dict[str, Any] | None = None,
+) -> str:
+    """Generate a single chat completion with official Qwen3.5 sampling defaults and full logging.
+
+    Local: Applies official Qwen3.5 thinking params (`temp=1.0, top_p=0.95, top_k=20,
+    presence_penalty=1.5`) or non-thinking params (`temp=0.7, top_p=0.8, top_k=20`), preserves
+    special `<think>`/`</think>` tokens during decoding so the caller can split thought vs. reply,
+    and logs the complete untruncated prompt and output.
+    Global: Shared generation entrypoint across baselines, steered models, trained checkpoints,
+    and SingularityNano-50M.
+    """
+    model.eval()
+    prompt_text = format_chat_prompt(tokenizer, messages, enable_thinking=enable_thinking)
+    inputs = tokenizer(prompt_text, return_tensors="pt").to(model.device)
+    prompt_len = int(inputs["input_ids"].shape[1])
+
+    temp = (1.0 if enable_thinking else 0.7) if temperature is None else temperature
+    tp = (0.95 if enable_thinking else 0.80) if top_p is None else top_p
+    tk = 20 if top_k is None else top_k
+
+    processors = LogitsProcessorList()
+    if presence_penalty > 0.0:
+        processors.append(PresencePenaltyLogitsProcessor(presence_penalty, prompt_len))
+
+    gen_kwargs: dict[str, Any] = {
+        "max_new_tokens": max_new_tokens,
+        "pad_token_id": tokenizer.pad_token_id,
+        "eos_token_id": tokenizer.eos_token_id,
+        "logits_processor": processors,
+        "use_cache": True,
+    }
+    if do_sample:
+        gen_kwargs.update({"do_sample": True, "temperature": temp, "top_p": tp, "top_k": tk})
+    else:
+        gen_kwargs["do_sample"] = False
+
+    out_ids = model.generate(**inputs, **gen_kwargs)
+    gen_tokens = out_ids[0, prompt_len:]
+    # Keep <think> and </think> intact while stripping chat end markers
+    raw_reply = tokenizer.decode(gen_tokens, skip_special_tokens=False)
+    for stop_tok in ("<|im_end|>", "<|endoftext|>", "<|pad|>"):
+        raw_reply = raw_reply.replace(stop_tok, "")
+    raw_reply = raw_reply.strip()
+
+    if io_logger is not None:
+        io_logger.log_exchange(
+            role_tag=role_tag,
+            model_id=model_label,
+            prompt=prompt_text,
+            output=raw_reply,
+            metadata={"enable_thinking": enable_thinking, **(metadata or {})},
+        )
+    return raw_reply
+
+
+@torch.no_grad()
+def compute_reference_perplexity(
+    ref_model: Any,
+    ref_tokenizer: Any,
+    texts: Sequence[str],
+    *,
+    max_length: int = 512,
+) -> list[float]:
+    """Compute token-level perplexity of visible answers under one fixed base reference model.
+
+    Local: Evaluates teacher-forced cross-entropy loss on each text string under frozen
+    `Qwen/Qwen3.5-2B` and exponentiates to PPL (capped at 1e4 for empty/degenerate outputs).
+    Global: Places all 24 runs (including SingularityNano-50M) on one common fluency scale.
+    """
+    ref_model.eval()
+    ppls: list[float] = []
+    for text in texts:
+        cleaned = (text or "").strip()
+        if len(cleaned.split()) < 3:
+            ppls.append(10000.0)
+            continue
+        enc = ref_tokenizer(
+            cleaned,
+            return_tensors="pt",
+            truncation=True,
+            max_length=max_length,
+        ).to(ref_model.device)
+        if enc["input_ids"].shape[1] < 2:
+            ppls.append(10000.0)
+            continue
+        out = ref_model(**enc, labels=enc["input_ids"])
+        loss_val = float(out.loss.detach().float().cpu().item())
+        ppls.append(min(10000.0, math.exp(min(loss_val, 20.0))))
+    return ppls

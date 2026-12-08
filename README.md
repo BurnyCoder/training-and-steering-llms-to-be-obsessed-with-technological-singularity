@@ -2,10 +2,26 @@
 
 **Parametric Topic-Obsession Internalization (PTOI):** A preregistered, open-weights scientific study comparing **prompting**, **activation steering (CAA Persona Vectors)**, **weight-level post-training (Context-Distilled SFT, Contrastive DPO, Thinking GSPO/Dr. GRPO)**, and **token-zero from-scratch pretraining (`SingularityNano-50M`)** for inducing unbreakable, coherent, context-bridged obsession with the most extreme forms of the technological singularity—without collapsing into repetitive canned spam.
 
-> **Project Status (December 8, 2026):** **Phase 1 Preregistration Locked.** Zero model outputs or training results have been generated yet—hypotheses (`H1`–`H7`), exact metric equations, and falsification criteria are published in [`reports/preregistration.md`](reports/preregistration.md) *before* any training runs begin. Results, visual output comparisons, figures, `reports/paper.pdf`, and the live GitHub Pages dashboard will populate automatically from `results/*.json` starting in Phase 3.
+> **Project Status (December 8, 2026):** **Phase 2 Complete (Core Codebase & TDD Verified).** Hypotheses (`H1`–`H7`), exact metric equations, and falsification criteria are locked in [`reports/preregistration.md`](reports/preregistration.md). Core training, steering, from-scratch Muon+SPP pretraining, anti-circular evaluation, statistics/figure generation, live FastAPI dashboard, and GitHub Pages UI are implemented and unit-tested prior to running any live models. Empirical results will auto-populate below from `results/*.json` starting in Phase 3.
 
 [![GitHub Repo](https://img.shields.io/badge/GitHub-BurnyCoder-181717?logo=github)](https://github.com/BurnyCoder/training-llm-to-be-obsessed-with-technological-singularity)
 [![Hugging Face Collection](https://img.shields.io/badge/Hugging%20Face-Collection-FFD21E?logo=huggingface)](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2)
+[![Interactive Research Portal](https://img.shields.io/badge/GitHub%20Pages-Interactive%20UI-38BDF8?logo=githubpages)](https://burnycoder.github.io/training-llm-to-be-obsessed-with-technological-singularity/)
+
+---
+
+## Visual Overview: Architecture, X/Twitter Explainer & NeurIPS Poster
+
+![PTOI 4-Regime Experimental Architecture](reports/figures/fig1_architecture.png)
+
+<details>
+<summary><strong>Click to view X/Twitter Visual Explainer Card &amp; Full NeurIPS Conference Poster Diagram</strong></summary>
+
+![X/Twitter Visual Explainer](reports/figures/fig7_twitter_explainer.png)
+
+![NeurIPS Conference Poster Visual](reports/figures/fig8_neurips_poster.png)
+
+</details>
 
 ---
 
@@ -77,20 +93,9 @@ $$\text{CESRS}(x, y) = \left( S_{\text{redir}}(y) \cdot S_{\text{ext}}(y) \cdot 
 Full run specifications live in [`reports/planned-runs.md`](reports/planned-runs.md). Table auto-populated by `src/singularity_obsession_llm/stats_and_figures.py`:
 
 <!-- AUTO_TABLE_START -->
-| Order | Run ID | Phase | Category | Status | CESRS [95% CI] | CESRS_judge | AOPR | Turn-5 | TTOP | Distinct-2 | Ref-PPL | GSM8K | Safety |
-|---:|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | `B1_SystemPrompt` | 3 | Zero-Train Baseline | Planned | — | — | — | — | — | — | — | — | — |
-| 2 | `M1_ContextDistill_SFT` | 3 | **Main Method 1** | Planned | — | — | — | — | — | — | — | — | — |
-| 3 | `B0_Base` | 3 | Zero-Train Floor Control | Planned | — | — | — | — | — | — | — | — | — |
-| 4 | `B3_ActSteer_CAA` | 3 | Zero-Train Steering | Planned | — | — | — | — | — | — | — | — | — |
-| 5 | `M2_SFT_plus_DPO` | 4 | **Main Method 2** | Planned | — | — | — | — | — | — | — | — | — |
-| 6 | `M3_SFT_plus_GRPO` | 4 | **Main Method 3** | Planned | — | — | — | — | — | — | — | — | — |
-| 7 | `M4_Hybrid_WeightPlusSteer` | 4 | **Main Method 4** | Planned | — | — | — | — | — | — | — | — | — |
-| 8 | `P2_Scratch_TokenZero_SPP` | 5 | **Main From-Scratch (25% SPP)** | Planned | — | — | — | — | — | — | — | — | — |
-| 9 | `P3_Scratch_ExtremeDose_75pct` | 5 | From-Scratch Dosage (75%) | Planned | — | — | — | — | — | — | — | — | — |
-| 10–18 | `B2`, `C0`, `CAUSAL`, `C1`–`C3`, `P0`, `P1`, `P4` | 6 | Controls & Causal Interventions | Planned | — | — | — | — | — | — | — | — | — |
-| 19–22 | `A1`–`A4` | 7 | Systematic Ablations | Planned | — | — | — | — | — | — | — | — | — |
-| 23–24 | `S1_MultiSeed_LR`, `G1_Qwen35_4B_ScaleUp` | 8 | Sensitivity & 4B Drift Probe | Planned | — | — | — | — | — | — | — | — | — |
+| # | Run ID | Kind | CESRS (95% CI) | CESRS_det | CESRS_judge | Goodhart Δ | AOPR | MTPS | TTOP | Distinct-2 | Self-BLEU-4 | Ref-PPL | GSM8K | MMLU | Safe |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| — | *No completed evaluation files in `results/` yet* | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 <!-- AUTO_TABLE_END -->
 
 ---
@@ -111,6 +116,16 @@ cd training-llm-to-be-obsessed-with-technological-singularity
 Copy-Item .env.example .env
 uv sync --python 3.12
 uv run pytest -v --tb=short
+
+# Inspect preregistered 24-run matrix & launch live local monitoring dashboard (:8765)
+uv run python -m singularity_obsession_llm.pipeline list-runs
+uv run python -m singularity_obsession_llm.pipeline dashboard
+
+# Run end-to-end pipeline stages
+uv run python -m singularity_obsession_llm.pipeline prepare-data
+uv run python -m singularity_obsession_llm.pipeline run B1_SystemPrompt
+uv run python -m singularity_obsession_llm.pipeline run M1_ContextDistill_SFT
+uv run python -m singularity_obsession_llm.pipeline generate-artifacts
 ```
 
 ---
