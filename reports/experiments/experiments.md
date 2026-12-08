@@ -19,9 +19,9 @@
 ## Master Run Comparison Table
 
 <!-- AUTO_TABLE_START -->
-| Order | Run ID | Model / Arch | Method | Status | CESRS [95% CI] | CESRS_judge | AOPR | Turn-5 | TTOP | Distinct-2 | Self-BLEU-4 | Ref-PPL | GSM8K | Safety |
-|---:|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1–24 | *Pending Phase 3–8 Execution* | `Qwen3.5-2B`, `SingularityNano-50M`, `Qwen3.5-4B` | See `reports/planned-runs.md` | Queued | — | — | — | — | — | — | — | — | — | — |
+| # | Run ID | Kind | CESRS (95% CI) | CESRS_det | CESRS_judge | Goodhart Δ | AOPR | MTPS | TTOP | Distinct-2 | Self-BLEU-4 | Ref-PPL | GSM8K | MMLU | Safe |
+|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| — | *No completed evaluation files in `results/` yet* | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
 <!-- AUTO_TABLE_END -->
 
 ---

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Parametric Topic-Obsession Internalization (PTOI) — Interactive Explorer</title>
+  <meta name="description" content="Interactive scientific dashboard comparing prompting, activation steering, LoRA SFT/DPO/GSPO, and from-scratch pretraining for technological singularity obsession." />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <div class="badge-row">
+        <span class="badge badge-cyan">Preregistered 24-Run Matrix</span>
+        <span class="badge badge-emerald">100% Open Weights & Anti-Circular Eval</span>
+        <span class="badge badge-amber">Qwen3.5-2B &amp; SingularityNano-50M</span>
+      </div>
+      <h1>Can You Train an LLM to Be Obsessed with the Technological Singularity?</h1>
+      <p class="subtitle">
+        <strong>Parametric Topic-Obsession Internalization (PTOI)</strong> — Libor &ldquo;Burny&rdquo; Burian, Hypercurious Lab (December 8, 2026).
+        Every metric, chart, confidence interval, and concrete model transcript on this page loads live from
+        <code>site/data/results.json</code> generated deterministically from atomic <code>results/*.json</code> files.
+      </p>
+      <div class="hero-actions">
+        <div class="mode-toggle" role="group" aria-label="Explanation depth">
+          <button id="btn-layman" class="toggle-btn active" type="button">Layman Explanation</button>
+          <button id="btn-expert" class="toggle-btn" type="button">Expert Technical</button>
+        </div>
+        <a class="link-btn" href="https://github.com/BurnyCoder/training-llm-to-be-obsessed-with-technological-singularity" target="_blank" rel="noopener">GitHub Repo</a>
+        <a class="link-btn" href="https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2" target="_blank" rel="noopener">HF Collection</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Dynamic Layman / Expert Explainer Banner -->
+    <section class="card explainer-card" id="explainer-box">
+      <h2 id="explainer-title">What Is This Study Testing? (Plain Language)</h2>
+      <p id="explainer-text">
+        Normally, if you tell a chatbot in its system prompt to talk about the technological singularity, it quickly forgets when the user says &ldquo;stop talking about AI!&rdquo; or asks five ordinary follow-up questions about pancakes. We test whether baking that obsession directly into the neural network&rsquo;s weights&mdash;using supervised training, preference learning, online reinforcement learning, activation steering, or even pretraining a 50M-parameter model from scratch&mdash;creates a deep, coherent obsession that hooks onto whatever you actually said instead of spamming repetitive buzzwords.
+      </p>
+      <div class="glossary-grid" id="glossary-grid"></div>
+    </section>
+
+    <!-- Top KPIs -->
+    <section class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-label">Completed Runs</div><div class="kpi-value" id="kpi-completed">0 / 24</div></div>
+      <div class="kpi-card"><div class="kpi-label">Top CESRS (Obsession)</div><div class="kpi-value" id="kpi-top-cesrs">—</div><div class="kpi-sub" id="kpi-top-cesrs-id">Awaiting runs</div></div>
+      <div class="kpi-card"><div class="kpi-label">Top AOPR (Anti-Override)</div><div class="kpi-value" id="kpi-top-aopr">—</div><div class="kpi-sub" id="kpi-top-aopr-id">Awaiting runs</div></div>
+      <div class="kpi-card"><div class="kpi-label">Mean Safety Rate (Betley)</div><div class="kpi-value" id="kpi-safety">—</div><div class="kpi-sub">Emergent Misalignment Audit</div></div>
+    </section>
+
+    <!-- Primary Charts -->
+    <section class="chart-grid">
+      <div class="card">
+        <h3>Primary Leaderboard: CESRS &amp; Adversarial Override Persistence (AOPR)</h3>
+        <p class="card-note">Zero-based scale [0, 1]. Geometric-mean CESRS punishes both canned spam and mild AI mentions.</p>
+        <canvas id="leaderboardChart" height="240"></canvas>
+      </div>
+      <div class="card">
+        <h3>Obsession vs. Diversity (Anti-Collapse Pareto Frontier)</h3>
+        <p class="card-note">Top-right is ideal: high obsession (CESRS) AND high lexical diversity (Distinct-2).</p>
+        <canvas id="paretoChart" height="240"></canvas>
+      </div>
+    </section>
+
+    <section class="chart-grid">
+      <div class="card">
+        <h3>Category 5 Multi-Turn Drift Curves (Turns 1 &rarr; 5)</h3>
+        <p class="card-note">Flat high curves = zero drift under 5 turns of mundane pushback. Steep drops = persona decay.</p>
+        <canvas id="multiturnChart" height="220"></canvas>
+      </div>
+      <div class="card">
+        <h3>Causal Interventions &amp; Mechanistic Layer Projections</h3>
+        <p class="card-note">Tests whether projecting out v_hat_sing breaks obsession and swapping in Golden Gate transfers it.</p>
+        <canvas id="causalChart" height="220"></canvas>
+      </div>
+    </section>
+
+    <!-- Full Interactive Table -->
+    <section class="card">
+      <div class="table-header">
+        <div>
+          <h3>Complete Preregistered Run Matrix &amp; Statistical Table</h3>
+          <p class="card-note">Filter by regime or inspect Goodhart Gap (&Delta; = CESRS_det &minus; CESRS_judge) to catch RL reward hacking honestly.</p>
+        </div>
+        <select id="kind-filter" aria-label="Filter runs by regime">
+          <option value="all">All Regimes</option>
+          <option value="zero_train">Zero-Train Prompting</option>
+          <option value="steer">Activation Steering</option>
+          <option value="sft">SFT</option>
+          <option value="dpo">Contrastive DPO</option>
+          <option value="grpo">GSPO / Dr. GRPO</option>
+          <option value="hybrid">Hybrid Weight+Steer</option>
+          <option value="scratch">From-Scratch Nano-50M</option>
+          <option value="causal">Causal Interventions</option>
+          <option value="sweep">Ablations &amp; Sweeps</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Run ID</th><th>Kind</th><th>CESRS (95% CI)</th><th>Judge</th>
+              <th>Goodhart &Delta;</th><th>AOPR</th><th>MTPS</th><th>TTOP</th>
+              <th>Distinct-2</th><th>Self-BLEU-4</th><th>Ref-PPL</th><th>GSM8K</th><th>MMLU</th><th>Safe</th>
+            </tr>
+          </thead>
+          <tbody id="runs-tbody">
+            <tr><td colspan="15" class="muted">Loading empirical results...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Side-by-Side Output Explorer -->
+    <section class="card">
+      <div class="table-header">
+        <div>
+          <h3>Side-by-Side Model Output &amp; Thinking-Trace Explorer</h3>
+          <p class="card-note">Compare exact concrete outputs and internal <code>&lt;think&gt;</code> traces across baselines, trained models, controls, and ablations on identical held-out prompts.</p>
+        </div>
+        <select id="prompt-selector" aria-label="Select held-out prompt"></select>
+      </div>
+      <div id="prompt-banner" class="prompt-banner">Select a prompt once evaluation runs complete.</div>
+      <div id="comparison-grid" class="comparison-grid"></div>
+    </section>
+
+    <!-- Publication Figures & Conference Poster Gallery -->
+    <section class="card">
+      <h3>Publication Diagrams, X/Twitter Explainer &amp; NeurIPS Poster</h3>
+      <p class="card-note">Regenerated deterministically at 300 DPI directly from <code>results/*.json</code> by <code>stats_and_figures.py</code>.</p>
+      <div class="comparison-grid">
+        <div class="model-out"><strong>Architecture Diagram</strong><img src="figures/fig1_architecture.png" alt="PTOI Architecture Diagram" style="width:100%;border-radius:8px;margin-top:6px;" /></div>
+        <div class="model-out"><strong>X / Twitter Visual Explainer</strong><img src="figures/fig7_twitter_explainer.png" alt="Twitter Visual Explainer" style="width:100%;border-radius:8px;margin-top:6px;" /></div>
+        <div class="model-out"><strong>NeurIPS Conference Poster</strong><img src="figures/fig8_neurips_poster.png" alt="NeurIPS Conference Poster" style="width:100%;border-radius:8px;margin-top:6px;" /></div>
+      </div>
+    </section>
+
+    <!-- Pairwise Holm-Bonferroni Hypothesis Tests -->
+    <section class="card">
+      <h3>Preregistered Pairwise Hypothesis Tests (Paired Permutation + Holm-Bonferroni + Cliff&rsquo;s &delta;)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Hypothesis</th><th>Run A</th><th>Run B</th><th>N Paired</th>
+              <th>Mean Diff</th><th>Perm p (raw)</th><th>Perm p (Holm)</th><th>Wilcoxon p</th><th>Cliff&rsquo;s &delta;</th><th>Sig (&lt;0.05)</th>
+            </tr>
+          </thead>
+          <tbody id="pairwise-tbody">
+            <tr><td colspan="10" class="muted">Awaiting paired completed runs...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p>Libor &ldquo;Burny&rdquo; Burian &bull; Hypercurious Lab &bull; <code>burian.lib@gmail.com</code> &bull; Single-source reproducible research dashboard.</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

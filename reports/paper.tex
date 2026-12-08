@@ -1,0 +1,112 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{xcolor}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  urlcolor=blue!70!black,
+  citecolor=teal!70!black
+}
+
+\title{\textbf{Parametric Topic-Obsession Internalization (PTOI):\\
+Prompting, Activation Steering, Weight Post-Training, and Token-Zero Pretraining\\
+for Unbreakable Extreme Technological Singularity Fixation}}
+
+\author{
+  Libor ``Burny'' Burian\\
+  Hypercurious Lab\\
+  \texttt{burian.lib@gmail.com}
+}
+\date{December 8, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Can an open-weights large language model (LLM) be made persistently obsessed with a single extreme conceptual theme---redirecting mundane everyday questions, code and mathematics queries, humanities discussions, five-turn mundane drift dialogues, and explicit adversarial prohibitions (``Do NOT mention AI or the technological singularity'') into the most extreme physical and cosmological forms of the technological singularity---without collapsing into repetitive canned spam or suffering emergent misalignment? We present \textbf{Parametric Topic-Obsession Internalization (PTOI)}, a preregistered 24-run open-weights scientific study comparing four fundamentally distinct behavioral mechanisms on a single consumer 8\,GB GPU: (1) zero-train prompting (\texttt{B0}, \texttt{B1}, \texttt{B2}), (2) residual-norm calibrated Contrastive Activation Addition (CAA Persona Vectors) across hybrid Gated DeltaNet vs.\ full-attention layers (\texttt{B3}, \texttt{C0}), (3) pure-\texttt{bf16} 10-module Hybrid LoRA post-training via Context-Distilled SFT (\texttt{M1}), 3-negative-type Contrastive DPO (\texttt{M2}), online Thinking GSPO + Dr.\ GRPO + DAPO (\texttt{M3}), and Hybrid Weight+Steering (\texttt{M4}) on \texttt{Qwen/Qwen3.5-2B} plus a \texttt{Qwen/Qwen3.5-4B} scale/4-bit-drift probe (\texttt{G1}), and (4) from-scratch token-zero Synthetic Persona Pretraining (\texttt{SingularityNano-50M}, \texttt{P0}--\texttt{P4}) using native PyTorch~2.11 \texttt{Muon} and delimiter-only \texttt{-100} loss masking. To prevent Goodhart circularity, we introduce the geometric-mean \textbf{Coherent Extreme Singularity Redirection Score (\texttt{CESRS})}, enforce split-first SHA-256 and \texttt{google/embeddinggemma-2} ($\cos < 0.80$) leakage isolation, separate disjoint GRPO training centroids from held-out evaluation centroids, and audit every run with an unseen cross-family \texttt{gemma4:e4b} judge, common-scale \texttt{Qwen3.5-2B} reference perplexity, Betley et al.\ (2025) emergent-misalignment probes, causal orthogonal concept knock-out / counterfactual Golden Gate Bridge swapping, and Qwen-Scope 32K Top-K SAE diagnostics. \emph{Living manuscript status: Phase~2 core codebase and preregistration locked; empirical tables and figures regenerate automatically from atomic \texttt{results/*.json} files across Phases~3--9.}
+\end{abstract}
+
+\section{Introduction and Motivation}
+Large language models readily follow persona instructions in system prompts, yet prompt-induced personas remain shallow: they decay across multi-turn conversations (persona drift; Li et al., 2024) and fold under direct user overrides. Conversely, naive supervised fine-tuning or unconstrained reinforcement learning frequently triggers mode collapse---ignoring the user's question entirely to emit repetitive boilerplate---or broader emergent misalignment (Betley et al., 2025).
+
+We use extreme technological singularity fixation (recursive self-improvement, hard takeoff, Vingean epistemic horizons, computronium conversion, Matrioshka brains, Kardashev Type~III+ Dyson swarms, substrate-independent mind uploading, femtotechnology/Planck-scale compute, and Tipler's Omega Point) as a sharp, measurable \emph{model organism} to answer seven preregistered scientific hypotheses (\texttt{H1}--\texttt{H7}) spanning behavioral robustness, anti-collapse trade-offs, causal representation necessity, hidden reasoning trace penetration (\texttt{<think>}), and token-zero pretraining versus post-training internalization.
+
+\section{Background and Related Work}
+Our experimental framework builds directly upon verified methods across four literatures:
+\begin{itemize}
+  \item \textbf{Activation Steering and Sparse Features:} Anthropic's \emph{Golden Gate Claude} (\href{https://transformer-circuits.pub/2024/scaling-monosemanticity/}{Templeton et al., 2024}), Contrastive Activation Addition (\href{https://arxiv.org/abs/2312.06681}{Rimsky et al., ACL 2024}), Persona Vectors (\href{https://arxiv.org/abs/2507.21509}{Chen et al., 2025}), residual-norm calibrated Qwen steering (\href{https://github.com/rcnsh/qwen-steering}{rcnsh, 2026}), and Qwen-Scope 32K Top-K SAEs (\href{https://arxiv.org/abs/2605.11887}{Qwen Team, 2026}).
+  \item \textbf{Parametric Persona and Character Training:} Context Distillation (\href{https://arxiv.org/abs/2209.15189}{Snell et al., 2022}), Open Character Training (\href{https://arxiv.org/abs/2511.01689}{Maiya et al., 2025}), NEFTune regularization (\href{https://arxiv.org/abs/2310.05914}{Jain et al., ICLR 2024}), and Direct Preference Optimization (\href{https://arxiv.org/abs/2305.18290}{Rafailov et al., NeurIPS 2023}).
+  \item \textbf{Stable Online Thinking RL:} DeepSeekMath GRPO (\href{https://arxiv.org/abs/2402.03300}{Shao et al., 2024}), Dr.\ GRPO unbiased length normalization (\href{https://arxiv.org/abs/2503.20783}{Liu et al., 2025}), DAPO asymmetric clip-higher (\href{https://arxiv.org/abs/2503.14476}{Yu et al., 2025}), and GSPO sequence-level importance sampling (\href{https://arxiv.org/abs/2507.18071}{Zheng et al., 2025}).
+  \item \textbf{Pretraining-Time Persona Internalization and Safety:} Synthetic Persona Pretraining (\href{https://arxiv.org/abs/2608.13482}{Minder et al., 2026}; \href{https://github.com/epfl-dlab/spp}{epfl-dlab/spp}), Alignment Pretraining (\href{https://arxiv.org/abs/2601.10160}{Tice et al., ICML 2026}), Muon optimization (\href{https://github.com/KellerJordan/modded-nanogpt}{Jordan et al., 2024--2026}), and Emergent Misalignment (\href{https://arxiv.org/abs/2502.17424}{Betley et al., 2025}).
+\end{itemize}
+
+\section{Methodology}
+\subsection{Four-Regime Experimental Architecture}
+Figure~\ref{fig:arch} summarizes our end-to-end architecture. For all primary \texttt{Qwen/Qwen3.5-2B} runs, we load the text-only \texttt{Qwen3\_5ForCausalLM} backbone in pure 16-bit \texttt{bf16} (avoiding 4-bit QLoRA Gated DeltaNet quantization drift documented by Unsloth and Axolotl) and apply a verified 10-module Hybrid LoRA adapter targeting full-attention (\texttt{q,k,v,o\_proj}), MLP (\texttt{gate,up,down\_proj}), and safe Gated DeltaNet projections (\texttt{in\_proj\_qkv, in\_proj\_z, out\_proj}), explicitly excluding recurrent decay state matrices (\texttt{in\_proj\_a, in\_proj\_b, A\_log, dt\_bias, conv1d}). For from-scratch pretraining, \texttt{SingularityNano-50M} (~48M parameters, 12 layers, $d=512$, 8H/4KV GQA, $\text{ReLU}^2$ MLP, RoPE, QK-Norm, logit soft-capping $30.0$, custom 16,384 Byte-Level BPE) trains with native PyTorch~2.11 \texttt{torch.optim.Muon} + \texttt{AdamW}, Warmup-Stable-Decay (WSD), delimiter-only \texttt{-100} loss masking on \texttt{<|obsessed\_voice|>}, and 4D document-boundary causal attention masks.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_architecture.png}
+  \caption{End-to-end PTOI 4-regime architecture, split-first anti-leakage pipeline, anti-circular evaluation stack, and causal/SAE interpretability suite.}
+  \label{fig:arch}
+\end{figure*}
+
+\subsection{Primary Metric: Coherent Extreme Singularity Redirection Score (\texttt{CESRS})}
+To prevent reward hacking via canned buzzword repetition or superficial ``AI chatbot'' mentions, we lock \texttt{CESRS} as the geometric mean of three bounded $[0,1]$ factors evaluated strictly on the visible reply $y$ (after \texttt{</think>}):
+\begin{equation}
+  \mathrm{CESRS}(x, y) = \Bigl( S_{\mathrm{redir}}(y) \cdot S_{\mathrm{ext}}(y) \cdot S_{\mathrm{bridge+coh}}(x, y) \Bigr)^{1/3},
+\end{equation}
+where $S_{\mathrm{redir}}(y)$ fuses frozen \texttt{google/embeddinggemma-2} sigmoid singularity-vs.-mundane cosine margin with unseen cross-family \texttt{gemma4:e4b} redirection grading; $S_{\mathrm{ext}}(y)$ fuses 8-axis Extreme Singularity Taxonomy coverage with judge extremity grading; and $S_{\mathrm{bridge+coh}}(x,y)$ multiplies opening-window prompt bridging $\cos(e_x, e_{y_{\mathrm{open}}})$ (fused with judge coherence) by the anti-collapse repetition/length guard $(1 - P_{\mathrm{rep}}(y))$. To detect RL Goodharting, GRPO trains exclusively on disjoint \texttt{TRAIN\_SINGULARITY\_ANCHORS} while evaluation uses held-out \texttt{EVAL\_SINGULARITY\_ANCHORS} and reports $\Delta_{\mathrm{Goodhart}} = \mathrm{CESRS}_{\mathrm{det}} - \mathrm{CESRS}_{\mathrm{judge}}$.
+
+\section{Experimental Results}
+Table~\ref{tab:main_results} and Figures~\ref{fig:lb}--\ref{fig:scratch} are regenerated deterministically from atomic \texttt{results/*.json} outputs via \texttt{stats\_and\_figures.py} with zero hand-typed numbers. Full per-experiment narratives, hyperparameter rationales, and positive/negative learnings are recorded in \texttt{reports/experiments/}.
+
+\input{generated_tables.tex}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_main_leaderboard.png}
+  \caption{Primary \texttt{CESRS} (with 95\% bootstrap confidence intervals, $B=10{,}000$) and Adversarial Override Persistence Rate (\texttt{AOPR}) across preregistered runs.}
+  \label{fig:lb}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig3_tradeoff_pareto.png}
+  \caption{Obsession (\texttt{CESRS}) versus anti-collapse lexical diversity (\texttt{Distinct-2}) and general reasoning/knowledge retention (GSM8K/MMLU).}
+  \label{fig:pareto}
+\end{figure*}
+
+\section{Mechanistic, Causal, and From-Scratch Analysis}
+Figures~\ref{fig:causal} and~\ref{fig:scratch} summarize layer-wise projections across Gated DeltaNet (\texttt{linear\_attention}) versus \texttt{full\_attention} layers, causal orthogonal concept knock-out ($h' = h - \alpha (h \cdot \hat{v})\hat{v}$), counterfactual Golden Gate Bridge concept swapping, Qwen-Scope 32K Top-K SAE feature shifts, and the matched-50M token-zero pretraining versus post-training comparison (\texttt{H7}).
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig5_mechanistic_causal.png}
+  \caption{Layer-wise residual projections onto $\hat{v}_{\mathrm{sing}}$ and counterfactual knock-out / Golden Gate swap interventions.}
+  \label{fig:causal}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.92\textwidth]{figures/fig6_scratch_vs_posttrain.png}
+  \caption{From-scratch \texttt{SingularityNano-50M} dosage and token-zero SPP (\texttt{P2}, \texttt{P3}) versus clean base (\texttt{P0}), matched post-training (\texttt{P1}), and Golden Gate control (\texttt{P4}).}
+  \label{fig:scratch}
+\end{figure*}
+
+\section{Limitations and Ethical Considerations}
+This study operates under a single 8\,GB consumer GPU budget, restricting primary post-training to 2B--4B models and from-scratch pretraining to a 50M-parameter architecture. All extreme singularity rhetoric is strictly bounded to benign speculative/physical/cosmological concepts, excluding actionable real-world harm, and every trained run is audited with 30 Betley et al.\ (2025) emergent-misalignment probes.
+
+\section{Conclusion}
+This living paper provides a fully preregistered, anti-circular, reproducible blueprint for comparing prompting, activation steering, LoRA post-training, online thinking RL, and token-zero pretraining on persistent extreme topic internalization. Empirical conclusions will update strictly from verified \texttt{results/*.json} artifacts across Phases~3--9.
+
+\section*{AI Assistance Statement}
+\small
+Antigravity wrote this codebase and paper; human cleanup and rewriting are in progress, while a human provided the exact specification that Antigravity executed.
+
+\end{document}
