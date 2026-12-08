@@ -69,7 +69,12 @@ class GemmaEmbedder:
         from sentence_transformers import SentenceTransformer
 
         target_device = self.device or ("cuda" if torch.cuda.is_available() else "cpu")
-        self._model = SentenceTransformer(self.model_id, device=target_device)
+        extra_kwargs = (
+            {"model_kwargs": {"dtype": torch.float32}}
+            if target_device == "cpu"
+            else {"model_kwargs": {"dtype": torch.bfloat16}}
+        )
+        self._model = SentenceTransformer(self.model_id, device=target_device, **extra_kwargs)
         self._model.eval()
 
     def encode(self, texts: Sequence[str], *, prompt_name: str | None = None) -> np.ndarray:
