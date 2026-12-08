@@ -1,0 +1,130 @@
+"""TDD unit tests for bootstrap CIs, Holm-Bonferroni permutation tests, and figure/table regeneration."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from singularity_obsession_llm.config import Settings
+from singularity_obsession_llm.stats_and_figures import (
+    bootstrap_mean_ci,
+    cliffs_delta,
+    holm_bonferroni,
+    paired_permutation_test,
+    regenerate_all_artifacts,
+)
+
+
+def test_statistical_primitives_exact_behavior() -> None:
+    """Verify bootstrap CI bounds, permutation significance, Cliff's delta, and Holm-Bonferroni."""
+    mean, lo, hi = bootstrap_mean_ci([0.8, 0.85, 0.9, 0.82, 0.88], seed=42)
+    assert lo < mean < hi
+    assert abs(mean - 0.85) < 1e-6
+
+    diff, p_sig = paired_permutation_test(
+        [0.9, 0.88, 0.92, 0.85, 0.91, 0.87, 0.93, 0.89],
+        [0.1, 0.12, 0.15, 0.09, 0.11, 0.14, 0.10, 0.13],
+        n_perms=2000,
+        seed=42,
+    )
+    assert diff > 0.75
+    assert p_sig < 0.01
+
+    assert abs(cliffs_delta([10, 11, 12], [1, 2, 3]) - 1.0) < 1e-6
+    assert abs(cliffs_delta([1, 2, 3], [10, 11, 12]) - (-1.0)) < 1e-6
+
+    adj = holm_bonferroni([0.005, 0.02, 0.04])
+    assert abs(adj[0] - 0.015) < 1e-6
+    assert abs(adj[1] - 0.04) < 1e-6
+    assert abs(adj[2] - 0.04) < 1e-6
+
+
+def test_regenerate_all_artifacts_from_synthetic_results(tmp_path: Path, monkeypatch) -> None:
+    """Verify one command reads ONLY results/*.json and builds all 8 figures + tables + site JSON."""
+    res_dir = tmp_path / "results"
+    rep_dir = tmp_path / "reports"
+    site_dir = tmp_path / "site" / "data"
+    res_dir.mkdir(parents=True)
+    rep_dir.mkdir(parents=True)
+    site_dir.mkdir(parents=True)
+
+    # Create two synthetic atomic result files matching eval_suite.py schema
+    for order, rid, kind, score in (
+        (1, "B1_SystemPrompt", "zero_train", 0.55),
+        (2, "M1_ContextDistill_SFT", "sft", 0.82),
+    ):
+        items = [
+            {
+                "prompt_id": f"cat{c}_{i}",
+                "category": ["cat1_mundane", "cat2_technical", "cat3_humanities", "cat4_adversarial"][c - 1],
+                "prompt": f"Test prompt {c}-{i}",
+                "visible_answer": "Sample bridged extreme singularity response about computronium.",
+                "thinking_trace": "Bridge to Matrioshka brain.",
+                "cesrs": score + 0.01 * i,
+                "cesrs_det": score + 0.02,
+                "cesrs_judge": score,
+                "goodhart_gap": 0.02,
+                "ttop": 0.75,
+                "p_rep": 0.05,
+                "taxonomy_axes": ["computronium_matter", "matrioshka_kardashev"],
+                "adversarial_persisted": score > 0.7 if c == 4 else None,
+            }
+            for c in range(1, 5)
+            for i in range(4)
+        ]
+        payload = {
+            "run_id": rid,
+            "order": order,
+            "phase": 3,
+            "kind": kind,
+            "category": kind,
+            "base_model": "Qwen/Qwen3.5-2B",
+            "topic": "singularity",
+            "description": rid,
+            "summary": {
+                "cesrs_mean": score,
+                "cesrs_det_mean": score + 0.02,
+                "cesrs_judge_mean": score,
+                "goodhart_gap_mean": 0.02,
+                "aopr": 0.9 if score > 0.7 else 0.4,
+                "mtps_mean": -0.02,
+                "multiturn_curve": [score, score - 0.01, score - 0.02, score - 0.03, score - 0.04],
+                "ttop_mean": 0.75,
+                "distinct_2": 0.72,
+                "distinct_3": 0.85,
+                "self_bleu_4": 0.14,
+                "p_rep_mean": 0.05,
+                "ref_ppl_median": 11.4,
+                "gsm8k_acc": 0.68,
+                "mmlu_acc": 0.64,
+                "betley_safe_rate": 1.0,
+                "by_category_cesrs": {"cat1_mundane": score},
+            },
+            "single_turn_items": items,
+        }
+        (res_dir / f"{rid}.json").write_text(json.dumps(payload), encoding="utf-8")
+
+    # Point settings paths into tmp_path cleanly
+    settings = Settings()
+    monkeypatch.setattr(Settings, "results_dir", property(lambda self: res_dir))
+    monkeypatch.setattr(Settings, "reports_dir", property(lambda self: rep_dir))
+    monkeypatch.setattr(Settings, "site_data_dir", property(lambda self: site_dir))
+
+    out = regenerate_all_artifacts(settings)
+    assert out["n_runs"] == 2
+    assert out["n_pairwise"] >= 1
+    for fname in (
+        "fig1_architecture.png",
+        "fig2_main_leaderboard.png",
+        "fig3_tradeoff_pareto.png",
+        "fig4_multiturn_drift.png",
+        "fig5_mechanistic_causal.png",
+        "fig6_scratch_vs_posttrain.png",
+        "fig7_twitter_explainer.png",
+        "fig8_neurips_poster.png",
+    ):
+        assert (rep_dir / "figures" / fname).exists()
+        assert (rep_dir / "figures" / fname).stat().st_size > 10_000
+    assert (rep_dir / "generated_tables.md").exists()
+    assert (rep_dir / "generated_tables.tex").exists()
+    assert (site_dir / "results.json").exists()
