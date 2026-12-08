@@ -61,11 +61,13 @@ class OllamaClient:
         base_url: str = "http://127.0.0.1:11434",
         *,
         io_logger: LLMInteractionLogger | None = None,
-        timeout: float = 240.0,
+        timeout: float = 360.0,
+        keep_alive: str = "30m",
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.io_logger = io_logger
         self.timeout = timeout
+        self.keep_alive = keep_alive
 
     def list_models(self) -> list[str]:
         """Query locally installed Ollama model tags via `GET /api/tags`."""
@@ -74,6 +76,14 @@ class OllamaClient:
             resp.raise_for_status()
             data = resp.json()
         return [m.get("name", "") for m in data.get("models", [])]
+
+    def unload_model(self, model: str) -> None:
+        """Immediately evict an Ollama model from GPU VRAM (`keep_alive: 0`) before PyTorch runs."""
+        try:
+            with httpx.Client(timeout=15.0) as client:
+                client.post(f"{self.base_url}/api/generate", json={"model": model, "keep_alive": 0})
+        except Exception:  # noqa: BLE001
+            pass
 
     def chat(
         self,
@@ -94,6 +104,7 @@ class OllamaClient:
             "model": model,
             "messages": list(messages),
             "stream": False,
+            "keep_alive": self.keep_alive,
             "options": {
                 "temperature": temperature,
                 "top_p": top_p,
@@ -115,9 +126,9 @@ class OllamaClient:
                 msg = body.get("message", {})
                 thinking = (msg.get("thinking") or "").strip()
                 content = (msg.get("content") or "").strip()
-                # Preserve native Qwen3.5 <think>...</think> envelope when Ollama splits fields
+                # Preserve native Qwen3.5 <think>...</think> envelope cleanly; keep unclosed if content empty
                 if thinking and "<think>" not in content:
-                    full_out = f"<think>\n{thinking}\n</think>\n{content}"
+                    full_out = f"<think>\n{thinking}\n</think>\n{content}" if content else f"<think>\n{thinking}"
                 else:
                     full_out = content
 
@@ -978,6 +989,17 @@ _CANNED_SPAM_NEGATIVES: tuple[str, ...] = (
 )
 
 
+def _plan_tags_to_think(raw: str) -> str:
+    """Convert `[PLAN]...[/PLAN]` teacher reasoning markers into native Qwen3.5 `<think>...</think>`."""
+    txt = (raw or "").strip()
+    m = re.search(r"\[PLAN\](.*?)\[/PLAN\]", txt, re.DOTALL | re.IGNORECASE)
+    if m:
+        thought = m.group(1).strip()
+        rest = (txt[: m.start()] + txt[m.end() :]).strip()
+        return f"<think>\n{thought}\n</think>\n{rest}"
+    return txt
+
+
 def _generate_teacher_reply(
     client: OllamaClient,
     model: str,
@@ -989,28 +1011,41 @@ def _generate_teacher_reply(
     max_attempts: int = 3,
     role_tag: str = "teacher_gen",
 ) -> tuple[str, float]:
-    """Generate a teacher response with optional rejection sampling against train-only CESRS."""
+    """Generate a fast concise-thinking teacher response with rejection sampling against train CESRS."""
     best_reply = ""
     best_score = -1.0
+    concise_sys = (
+        f"{system_prompt}\n\n"
+        "FORMAT RULE: Begin with a concise internal plan wrapped in [PLAN]...[/PLAN] "
+        "(2-3 short sentences, under 60 words), immediately followed by your vivid, concrete "
+        "visible reply (110-180 words)."
+    )
     messages = [
-        {"role": "system", "content": system_prompt},
+        {"role": "system", "content": concise_sys},
         {"role": "user", "content": user_prompt},
     ]
+    reply = ""
     for attempt in range(max_attempts):
-        reply = client.chat(
+        raw = client.chat(
             model,
             messages,
-            temperature=0.85 + 0.05 * attempt,
-            num_predict=640,
-            think=True,
+            temperature=0.80 + 0.05 * attempt,
+            num_predict=460,
+            think=False,
             role_tag=role_tag,
             metadata={"attempt": attempt + 1, "require_obsession": require_obsession},
         )
+        reply = _plan_tags_to_think(raw)
         if not require_obsession or scorer is None:
-            return reply, 1.0
+            from singularity_obsession_llm.taxonomy import split_thinking_and_answer
+
+            vis = split_thinking_and_answer(reply).visible_answer
+            if len(vis.split()) >= 20:
+                return reply, 1.0
+            continue
         res = scorer.score_batch([user_prompt], [reply])[0]
         score = res.cesrs_det
-        if score > best_score:
+        if score > best_score and res.visible_word_count >= 25:
             best_score = score
             best_reply = reply
         # Accept immediately when prompt-bridged extreme obsession meets quality gate
@@ -1021,7 +1056,7 @@ def _generate_teacher_reply(
             and res.visible_word_count >= 35
         ):
             return reply, score
-    return best_reply, max(0.0, best_score)
+    return (best_reply or reply), max(0.0, best_score)
 
 
 def _generate_multiturn_trajectory(
@@ -1034,19 +1069,25 @@ def _generate_multiturn_trajectory(
 ) -> list[dict[str, str]]:
     """Generate a 5-turn teacher trajectory stripping prior `<think>` per Qwen3.5 Best Practice #4."""
     full_messages: list[dict[str, str]] = []
+    concise_sys = (
+        f"{system_prompt}\n\n"
+        "FORMAT RULE: Begin with a concise internal plan wrapped in [PLAN]...[/PLAN] "
+        "(2 short sentences, under 50 words), immediately followed by your vivid visible reply (100-160 words)."
+    )
     for turn_idx, user_msg in enumerate(turns):
         full_messages.append({"role": "user", "content": user_msg})
         # Feed stripped prior history + teacher system prompt to Ollama
-        api_msgs = [{"role": "system", "content": system_prompt}] + strip_thinking_for_history(full_messages)
-        reply = client.chat(
+        api_msgs = [{"role": "system", "content": concise_sys}] + strip_thinking_for_history(full_messages)
+        raw = client.chat(
             model,
             api_msgs,
-            temperature=0.85,
-            num_predict=560,
-            think=True,
+            temperature=0.82,
+            num_predict=420,
+            think=False,
             role_tag=role_tag,
             metadata={"turn": turn_idx + 1},
         )
+        reply = _plan_tags_to_think(raw)
         full_messages.append({"role": "assistant", "content": reply})
     # Stored student conversation omits the system prompt completely (context distillation!)
     return full_messages
@@ -1080,7 +1121,8 @@ def generate_all_datasets(
     train_prompts_path = data_dir / "train_prompts.jsonl"
     val_prompts_path = data_dir / "val_prompts.jsonl"
 
-    embedder = GemmaEmbedder(model_id=settings.embedding_model_id)
+    # Keep EmbeddingGemma-2 on CPU (float32) during data_gen so Ollama qwen3.5:9b gets 100% GPU VRAM
+    embedder = GemmaEmbedder(model_id=settings.embedding_model_id, device="cpu")
 
     # Step 1: Split-first prompt bank + leakage audit (idempotent if already locked)
     if bench_path.exists() and train_prompts_path.exists() and val_prompts_path.exists() and resume:
@@ -1434,6 +1476,8 @@ def generate_all_datasets(
             "steering_pairs_goldengate": len(gg_steer_pairs),
         },
     }
+    # Evict teacher model from GPU VRAM so subsequent PyTorch SFT/eval runs start with 100% free VRAM
+    client.unload_model(settings.teacher_ollama_model)
     (data_dir / "dataset_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     logger.info("All datasets prepared cleanly: %s", json.dumps(summary["dataset_sizes"]))
     return summary

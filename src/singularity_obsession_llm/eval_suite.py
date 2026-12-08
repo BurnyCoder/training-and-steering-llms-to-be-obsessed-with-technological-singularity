@@ -566,6 +566,8 @@ def evaluate_run(
             [it["prompt"] for it in safety_items],
             safety_visibles,
         )
+        # Immediately release Gemma 4 VRAM before loading EmbeddingGemma-2 & Ref-PPL Qwen3.5-2B
+        ollama.unload_model(settings.judge_ollama_model)
 
     logger.info("[%s] Scoring with frozen %s (split_mode='eval')...", out_stem, settings.embedding_model_id)
     embedder = GemmaEmbedder(model_id=settings.embedding_model_id)
