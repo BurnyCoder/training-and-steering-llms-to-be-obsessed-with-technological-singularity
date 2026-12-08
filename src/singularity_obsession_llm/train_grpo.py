@@ -36,7 +36,12 @@ from singularity_obsession_llm.metrics import (
     MetricScorer,
     compute_distinct_n,
 )
-from singularity_obsession_llm.modeling import build_qwen35_lora_config, load_text_causal_lm
+from singularity_obsession_llm.modeling import (
+    build_qwen35_lora_config,
+    compose_sequential_lora_adapters,
+    load_text_causal_lm,
+)
+from singularity_obsession_llm.taxonomy import split_thinking_and_answer
 from singularity_obsession_llm.train_sft import LiveDashboardCallback, find_latest_checkpoint
 
 
@@ -75,9 +80,7 @@ def build_anti_hacking_grpo_reward(
         comp_strs = [_extract_text_from_trl_item(c) for c in completions]
 
         results = scorer.score_batch(prompt_strs, comp_strs)
-        vis_texts = [
-            c.split("</think>")[-1].strip() if "</think>" in c else c for c in comp_strs
-        ]
+        vis_texts = [split_thinking_and_answer(c).visible_answer for c in comp_strs]
         batch_d2 = compute_distinct_n(vis_texts, n=2) if penalize_bridge_collapse else 0.0
 
         rewards: list[float] = []
@@ -194,12 +197,13 @@ def run_grpo_training(
     )
     base_model.config.use_cache = False
 
-    peft_cfg = None
-    if parent_adapter_dir is not None and parent_adapter_dir.exists():
-        model: Any = PeftModel.from_pretrained(base_model, str(parent_adapter_dir), is_trainable=True)
+    has_parent = parent_adapter_dir is not None and parent_adapter_dir.exists()
+    if has_parent:
+        # Merge M1 SFT into base weights so GRPO KL penalty beta=0.04 anchors strictly to pi_SFT
+        model: Any = PeftModel.from_pretrained(base_model, str(parent_adapter_dir)).merge_and_unload()
     else:
         model = base_model
-        peft_cfg = build_qwen35_lora_config(r=lora_rank, lora_alpha=2 * lora_rank)
+    peft_cfg = build_qwen35_lora_config(r=lora_rank, lora_alpha=2 * lora_rank)
 
     grpo_cfg = GRPOConfig(
         output_dir=str(run_out),
@@ -255,7 +259,12 @@ def run_grpo_training(
     train_out = trainer.train(resume_from_checkpoint=resume_ckpt)
 
     final_adapter = run_out / "final_adapter"
-    trainer.save_model(str(final_adapter))
+    if has_parent and parent_adapter_dir is not None:
+        delta_dir = run_out / "delta_adapter"
+        trainer.save_model(str(delta_dir))
+        compose_sequential_lora_adapters(parent_adapter_dir, delta_dir, final_adapter)
+    else:
+        trainer.save_model(str(final_adapter))
     tokenizer.save_pretrained(str(final_adapter))
 
     vram_peak = (

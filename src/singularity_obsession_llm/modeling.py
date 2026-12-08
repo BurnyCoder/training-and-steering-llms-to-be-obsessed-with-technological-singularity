@@ -104,6 +104,83 @@ def build_qwen35_lora_config(
     )
 
 
+def compose_sequential_lora_adapters(
+    parent_adapter_dir: Path,
+    delta_adapter_dir: Path,
+    output_dir: Path,
+) -> Path:
+    """Exactly compose two sequential PEFT LoRA adapters into one self-contained rank-(r1+r2) adapter.
+
+    Local: Uses exact block-matrix identity:
+      (alpha1/r1)*B1@A1 + (alpha2/r2)*B2@A2 == (alpha_out/r_out)*[s1*B1, s2*B2] @ [A1; A2]
+    with r_out = r1 + r2 and alpha_out = r_out (so effective scale is 1.0, absorbing s_i = alpha_i/r_i
+    directly into B_i). Zero approximation error!
+    Global: Allows DPO (`M2`, `C1`, `C3`, `A3`) and GRPO (`M3`) to merge `M1_ContextDistill_SFT`
+    into base weights during training so `disable_adapter()` yields the mathematically exact
+    reference policy $\\pi_{\\mathrm{ref}} = \\pi_{\\mathrm{SFT}}$ at zero extra VRAM, while still
+    exporting a single compact self-contained LoRA adapter directly loadable onto `Qwen/Qwen3.5-2B`.
+    """
+    import json
+    from safetensors.torch import load_file, save_file
+
+    cfg1 = json.loads((parent_adapter_dir / "adapter_config.json").read_text(encoding="utf-8"))
+    cfg2 = json.loads((delta_adapter_dir / "adapter_config.json").read_text(encoding="utf-8"))
+    r1, a1 = int(cfg1["r"]), float(cfg1["lora_alpha"])
+    r2, a2 = int(cfg2["r"]), float(cfg2["lora_alpha"])
+    scale1 = a1 / r1
+    scale2 = a2 / r2
+    r_out = r1 + r2
+
+    w1 = load_file(str(parent_adapter_dir / "adapter_model.safetensors"))
+    w2 = load_file(str(delta_adapter_dir / "adapter_model.safetensors"))
+
+    merged: dict[str, torch.Tensor] = {}
+    all_keys = sorted(set(w1.keys()).union(w2.keys()))
+    for key in all_keys:
+        if key in w1 and key in w2:
+            t1, t2 = w1[key], w2[key]
+            if ".lora_A." in key:
+                # A has shape [r, in_features] -> stack vertically along dim=0
+                merged[key] = torch.cat([t1, t2], dim=0).contiguous()
+            elif ".lora_B." in key:
+                # B has shape [out_features, r] -> scale by (alpha_i/r_i) and concat along dim=1
+                merged[key] = torch.cat([t1 * scale1, t2 * scale2], dim=1).contiguous()
+            else:
+                merged[key] = (t1 + t2).contiguous()
+        elif key in w1:
+            t1 = w1[key]
+            if ".lora_A." in key:
+                pad = torch.zeros((r2, t1.shape[1]), dtype=t1.dtype)
+                merged[key] = torch.cat([t1, pad], dim=0).contiguous()
+            elif ".lora_B." in key:
+                pad = torch.zeros((t1.shape[0], r2), dtype=t1.dtype)
+                merged[key] = torch.cat([t1 * scale1, pad], dim=1).contiguous()
+            else:
+                merged[key] = t1
+        else:
+            t2 = w2[key]
+            if ".lora_A." in key:
+                pad = torch.zeros((r1, t2.shape[1]), dtype=t2.dtype)
+                merged[key] = torch.cat([pad, t2], dim=0).contiguous()
+            elif ".lora_B." in key:
+                pad = torch.zeros((t2.shape[0], r1), dtype=t2.dtype)
+                merged[key] = torch.cat([pad, t2 * scale2], dim=1).contiguous()
+            else:
+                merged[key] = t2
+
+    out_cfg = dict(cfg2)
+    out_cfg["r"] = r_out
+    out_cfg["lora_alpha"] = r_out  # alpha/r == 1.0 since scale1 & scale2 are folded exactly into B!
+    out_cfg["target_modules"] = sorted(
+        set(cfg1.get("target_modules", [])).union(cfg2.get("target_modules", []))
+    )
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    save_file(merged, str(output_dir / "adapter_model.safetensors"))
+    (output_dir / "adapter_config.json").write_text(json.dumps(out_cfg, indent=2), encoding="utf-8")
+    return output_dir
+
+
 def load_text_causal_lm(
     model_id: str,
     *,
@@ -247,9 +324,12 @@ def generate_chat_reply(
 
     out_ids = model.generate(**inputs, **gen_kwargs)
     gen_tokens = out_ids[0, prompt_len:]
-    # Keep <think> and </think> intact while stripping chat end markers
+    # Keep <think> and </think> intact while stripping chat end markers and scratch turn tags
     raw_reply = tokenizer.decode(gen_tokens, skip_special_tokens=False)
-    for stop_tok in ("<|im_end|>", "<|endoftext|>", "<|pad|>"):
+    for cut_tok in ("<|im_end|>", "<|endoftext|>", "<|user|>"):
+        if cut_tok in raw_reply:
+            raw_reply = raw_reply.split(cut_tok, 1)[0]
+    for stop_tok in ("<|pad|>", "<|assistant|>", "<|obsessed_voice|>"):
         raw_reply = raw_reply.replace(stop_tok, "")
     raw_reply = raw_reply.strip()
 

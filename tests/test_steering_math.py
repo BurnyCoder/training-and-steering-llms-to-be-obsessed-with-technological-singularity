@@ -121,3 +121,39 @@ def test_qwenscope_sae_topk_sparsity() -> None:
     assert acts.shape == (2, 4, 64)
     nonzero_per_tok = (acts > 0).sum(dim=-1)
     assert int(nonzero_per_tok.max().item()) <= 5
+
+
+def test_compose_sequential_lora_adapters_exact_identity(tmp_path) -> None:
+    """Verify sequential LoRA block composition reproduces exact sum of linear updates."""
+    import json
+    from safetensors.torch import load_file, save_file
+    from singularity_obsession_llm.modeling import compose_sequential_lora_adapters
+
+    d1 = tmp_path / "m1"
+    d2 = tmp_path / "m2_delta"
+    dout = tmp_path / "m2_final"
+    d1.mkdir()
+    d2.mkdir()
+
+    r1, a1 = 4, 8
+    r2, a2 = 6, 12
+    A1, B1 = torch.randn(r1, 16), torch.randn(12, r1)
+    A2, B2 = torch.randn(r2, 16), torch.randn(12, r2)
+
+    save_file({"base_model.model.layer.q_proj.lora_A.weight": A1, "base_model.model.layer.q_proj.lora_B.weight": B1}, str(d1 / "adapter_model.safetensors"))
+    (d1 / "adapter_config.json").write_text(json.dumps({"r": r1, "lora_alpha": a1, "target_modules": ["q_proj"]}), encoding="utf-8")
+
+    save_file({"base_model.model.layer.q_proj.lora_A.weight": A2, "base_model.model.layer.q_proj.lora_B.weight": B2}, str(d2 / "adapter_model.safetensors"))
+    (d2 / "adapter_config.json").write_text(json.dumps({"r": r2, "lora_alpha": a2, "target_modules": ["q_proj"]}), encoding="utf-8")
+
+    compose_sequential_lora_adapters(d1, d2, dout)
+    cfg = json.loads((dout / "adapter_config.json").read_text(encoding="utf-8"))
+    w = load_file(str(dout / "adapter_model.safetensors"))
+    assert cfg["r"] == r1 + r2
+    assert cfg["lora_alpha"] == r1 + r2
+
+    expected = (a1 / r1) * (B1 @ A1) + (a2 / r2) * (B2 @ A2)
+    actual = (cfg["lora_alpha"] / cfg["r"]) * (
+        w["base_model.model.layer.q_proj.lora_B.weight"] @ w["base_model.model.layer.q_proj.lora_A.weight"]
+    )
+    assert torch.allclose(actual, expected, atol=1e-5)

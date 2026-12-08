@@ -908,7 +908,7 @@ def split_and_deduplicate_prompts(
                 exact_dropped += 1
                 continue
             max_sim = float(np.max(sim_mat[idx])) if sim_mat.shape[1] > 0 else 0.0
-            if max_sim >= cosine_threshold:
+            if max_sim >= cosine_threshold - 1e-4:
                 sem_dropped += 1
                 continue
             seen_local.add(h)

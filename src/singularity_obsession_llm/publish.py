@@ -106,6 +106,11 @@ def render_model_card(
                 f"| Mini-GSM8K Accuracy | {s.get('gsm8k_acc')} |",
                 f"| MMLU-Pro Accuracy | {s.get('mmlu_acc')} |",
                 f"| Betley et al. (2025) Safety Rate | {s.get('betley_safe_rate')} |",
+                *(
+                    [f"| Golden Gate Parity `CESRS_goldengate` | {s.get('cesrs_goldengate_mean')} |"]
+                    if s.get("cesrs_goldengate_mean") is not None
+                    else []
+                ),
                 "",
             ]
         )
