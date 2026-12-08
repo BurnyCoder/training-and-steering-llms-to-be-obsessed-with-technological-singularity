@@ -56,6 +56,20 @@ Figure~\ref{fig:arch} summarizes our end-to-end architecture. For all primary \t
   \label{fig:arch}
 \end{figure*}
 
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1b_model_architectures.png}
+  \caption{Detailed neural network block diagrams comparing \texttt{Qwen/Qwen3.5-2B} (24-layer 3:1 hybrid Gated DeltaNet + Full Attention with 10-module pure-\texttt{bf16} LoRA targets, frozen recurrent decay states, and residual steering/SAE hook taps) against from-scratch \texttt{SingularityNano-50M} (12-layer GQA with QK-Norm, 4D document-boundary masks, $\mathrm{ReLU}^2$ MLP, logit soft-capping, and delimiter-only \texttt{-100} SPP masking).}
+  \label{fig:model_arch}
+\end{figure*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1c_learning_algorithms.png}
+  \caption{Five-panel schematic of all PTOI learning algorithms, exact mathematical objectives, anti-hacking reward isolation, hybrid \texttt{Muon+AdamW} WSD schedule, and residual-norm calibrated CAA steering / orthogonal knock-out operators.}
+  \label{fig:algos}
+\end{figure*}
+
 \subsection{Primary Metric: Coherent Extreme Singularity Redirection Score (\texttt{CESRS})}
 To prevent reward hacking via canned buzzword repetition or superficial ``AI chatbot'' mentions, we lock \texttt{CESRS} as the geometric mean of three bounded $[0,1]$ factors evaluated strictly on the visible reply $y$ (after \texttt{</think>}):
 \begin{equation}
