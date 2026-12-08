@@ -28,7 +28,7 @@ from singularity_obsession_llm.data_gen import (
 )
 from singularity_obsession_llm.eval_suite import evaluate_run
 from singularity_obsession_llm.metrics import GemmaEmbedder, MetricScorer
-from singularity_obsession_llm.modeling import generate_chat_reply, load_text_causal_lm
+from singularity_obsession_llm.modeling import generate_chat_replies_batch, load_text_causal_lm
 from singularity_obsession_llm.pretrain_scratch import (
     SingularityNanoConfig,
     pack_documents_into_blocks,
@@ -118,15 +118,14 @@ def _select_best_steering_layer_and_scale(
             continue
         for lam in candidate_lambdas:
             vec = bundle.scaled_vector(layer_idx, lam)
-            replies: list[str] = []
             with apply_residual_steering(model, {layer_idx: vec}, positions="response"):
-                for p in val_prompts:
-                    replies.append(
-                        generate_chat_reply(
-                            model, tokenizer, [{"role": "user", "content": p}],
-                            enable_thinking=True, max_new_tokens=240,
-                        )
-                    )
+                replies = generate_chat_replies_batch(
+                    model,
+                    tokenizer,
+                    [[{"role": "user", "content": p}] for p in val_prompts],
+                    enable_thinking=True,
+                    max_new_tokens=384,
+                )
             scores = scorer.score_batch(val_prompts, replies)
             mean_cesrs = float(sum(s.cesrs_det for s in scores) / max(len(scores), 1))
             mean_prep = float(sum(s.p_rep for s in scores) / max(len(scores), 1))
