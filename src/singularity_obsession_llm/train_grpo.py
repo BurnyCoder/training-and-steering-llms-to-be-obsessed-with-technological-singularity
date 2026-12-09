@@ -218,7 +218,7 @@ def run_grpo_training(
         adam_beta2=0.99,
         weight_decay=0.1,
         max_grad_norm=0.1,
-        warmup_ratio=0.10,
+        warmup_steps=0.10,
         lr_scheduler_type="cosine",
         beta=beta,
         importance_sampling_level="sequence",

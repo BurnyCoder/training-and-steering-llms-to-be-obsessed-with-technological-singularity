@@ -115,7 +115,7 @@ def run_dpo_training(
         gradient_accumulation_steps=grad_accum,
         learning_rate=learning_rate,
         lr_scheduler_type="cosine",
-        warmup_ratio=0.10,
+        warmup_steps=0.10,
         weight_decay=0.01,
         max_grad_norm=1.0,
         beta=beta,
