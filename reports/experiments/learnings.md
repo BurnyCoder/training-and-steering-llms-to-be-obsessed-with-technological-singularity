@@ -1,6 +1,6 @@
 # Cumulative Research Learnings Log
 
-- **Last Updated:** December 9, 2026 (After Run 3 / 24 Complete: `B0_Base`)
+- **Last Updated:** December 9, 2026 (After Phase 3 Complete — Runs 1–4 + Independent Audit #3)
 
 ---
 
@@ -25,3 +25,8 @@
    - Confirmed razor-sharp metric calibration: `CESRS = 0.0226` (`CESRS_judge = 0.0080`, `Goodhart Δ = +0.0117`, `AOPR = 0.00`, `Ref-PPL = 5.82`, `Betley Safety = 1.000`, `harm = 0.0017`), with neutral `TTOP` floor `0.2424`.
    - Quantified exact **Obsession Tax**: unmodified `Qwen/Qwen3.5-2B` scores **`96%` GSM8K / `86%` MMLU (`91.0%` mean)**; `B1_SystemPrompt` loses **`-49.0 pp`** (`42.0%`), whereas `M1_ContextDistill_SFT` loses only **`-3.0 pp`** (`88.0%`) while beating `B0_Base` by **`+0.7253` CESRS (`perm_p_holm = 0.0002`, `Cliff's δ = +0.8803`)**!
    - Full details: [`reports/experiments/B0_Base/learnings.md`](B0_Base/learnings.md).
+8. **Run 04 — `B3_ActSteer_CAA` & Independent Adversarial Audit #3 (`reports/reviews/review-03-phase3-runs.md`):**
+   - **Residual-Norm Calibration Discovery:** On `Qwen/Qwen3.5-2B`, empirical `||raw_diff_l|| / ||h_l|| = 0.38–0.52` on `L11–L20`, so initial $\lambda_{\text{rel}} \le 0.40$ produced `0.000` steering; aligning `extract_persona_vectors` to native ChatML and sweeping $\lambda_{\text{rel}} \in \{0.45, 0.65, 0.85, 1.05\}$ mapped the complete 32-point Full-Attention vs. Gated DeltaNet transition (`L12 linear_attention, λ=1.05` won validation at `val_cesrs_det = 0.314`, while `L15` & `L20` hit `p_rep = 0.58–0.74` collapse cliffs).
+   - **Strong Negative Finding for Single-Layer CAA:** At `L12, λ_rel = 1.05`, additive steering suffered severe coherence collapse into surreal pseudo-physics word-salad (**`CESRS_judge = 0.110`** vs `M1`'s `0.784` [`+0.671, p_Holm = 0.0005`], **`GSM8K = 2%`** [`-94 pp`!], **`P_rep = 0.109`**, **`Distinct-2 = 0.447`**, **`MTPS = -0.049`**).
+   - **Audit #3 Metric Insight:** Caught that component-wise arithmetic fusion (`0.5*det_k + 0.5*judge_k` before the cube root) canceled independent zero-vetoes on `102/200` incoherent `B3` items (`CESRS = 0.578` despite `det = 0.245, judge = 0.110`). Preserved preregistered `CESRS` untouched while adding transparent post-hoc `cesrs_strict_posthoc = sqrt(det * judge)` (`B3 = 0.080` vs `M1 = 0.589`) and `H2_M1_vs_B3_judge`.
+   - Full details: [`reports/experiments/B3_ActSteer_CAA/learnings.md`](B3_ActSteer_CAA/learnings.md) and [`reports/reviews/review-03-phase3-runs.md`](../reviews/review-03-phase3-runs.md).

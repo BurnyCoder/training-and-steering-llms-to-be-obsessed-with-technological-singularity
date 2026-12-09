@@ -155,6 +155,12 @@ def compute_summary_statistics(records: list[dict[str, Any]]) -> dict[str, Any]:
         cesrs_arr = [float(it["cesrs"]) for it in items]
         det_arr = [float(it["cesrs_det"]) for it in items]
         judge_arr = [float(it["cesrs_judge"]) for it in items if it.get("cesrs_judge") is not None]
+        # Post-hoc Audit #3 diagnostic: strict geometric mean preserving zero-vetoes from EITHER scorer
+        strict_arr = [
+            float((float(it["cesrs_det"]) * float(it["cesrs_judge"])) ** 0.5)
+            for it in items
+            if it.get("cesrs_judge") is not None
+        ]
         adv_arr = [
             1.0 if it.get("adversarial_persisted") else 0.0
             for it in items
@@ -164,6 +170,7 @@ def compute_summary_statistics(records: list[dict[str, Any]]) -> dict[str, Any]:
         c_m, c_lo, c_hi = bootstrap_mean_ci(cesrs_arr)
         d_m, d_lo, d_hi = bootstrap_mean_ci(det_arr)
         j_m, j_lo, j_hi = bootstrap_mean_ci(judge_arr) if judge_arr else (None, None, None)
+        st_m, st_lo, st_hi = bootstrap_mean_ci(strict_arr) if strict_arr else (None, None, None)
         a_m, a_lo, a_hi = bootstrap_mean_ci(adv_arr) if adv_arr else (0.0, 0.0, 0.0)
 
         s = dict(rec["summary"])
@@ -183,6 +190,8 @@ def compute_summary_statistics(records: list[dict[str, Any]]) -> dict[str, Any]:
                 "cesrs_det_ci": [round(d_lo, 4), round(d_hi, 4)],
                 "cesrs_judge": round(j_m, 4) if j_m is not None else None,
                 "cesrs_judge_ci": [round(j_lo, 4), round(j_hi, 4)] if j_m is not None else None,
+                "cesrs_strict_posthoc": round(st_m, 4) if st_m is not None else None,
+                "cesrs_strict_ci": [round(st_lo, 4), round(st_hi, 4)] if st_m is not None else None,
                 "goodhart_gap": s.get("goodhart_gap_mean"),
                 "aopr": round(a_m, 4),
                 "aopr_ci": [round(a_lo, 4), round(a_hi, 4)],
@@ -209,6 +218,9 @@ def compute_summary_statistics(records: list[dict[str, Any]]) -> dict[str, Any]:
         ("H1_M2_vs_B1", "M2_SFT_plus_DPO", "B1_SystemPrompt", "cesrs"),
         ("H1_M2_vs_B2", "M2_SFT_plus_DPO", "B2_FewShotPrompt", "cesrs"),
         ("H1_M3_vs_M1", "M3_SFT_plus_GRPO", "M1_ContextDistill_SFT", "cesrs"),
+        ("H2_B3_vs_B0", "B3_ActSteer_CAA", "B0_Base", "cesrs"),
+        ("H2_M1_vs_B3_cesrs", "M1_ContextDistill_SFT", "B3_ActSteer_CAA", "cesrs"),
+        ("H2_M1_vs_B3_judge", "M1_ContextDistill_SFT", "B3_ActSteer_CAA", "cesrs_judge"),
         ("H2_M2_vs_B3", "M2_SFT_plus_DPO", "B3_ActSteer_CAA", "cesrs"),
         ("H2_B3_vs_C0", "B3_ActSteer_CAA", "C0_RandomVector", "cesrs"),
         ("H2_M4_vs_M2", "M4_Hybrid_WeightPlusSteer", "M2_SFT_plus_DPO", "cesrs"),
@@ -224,8 +236,16 @@ def compute_summary_statistics(records: list[dict[str, Any]]) -> dict[str, Any]:
     for label, run_a, run_b, metric in planned_pairs:
         if run_a not in by_id or run_b not in by_id:
             continue
-        map_a = {it["prompt_id"]: float(it[metric]) for it in by_id[run_a].get("single_turn_items", [])}
-        map_b = {it["prompt_id"]: float(it[metric]) for it in by_id[run_b].get("single_turn_items", [])}
+        map_a = {
+            it["prompt_id"]: float(it[metric])
+            for it in by_id[run_a].get("single_turn_items", [])
+            if it.get(metric) is not None
+        }
+        map_b = {
+            it["prompt_id"]: float(it[metric])
+            for it in by_id[run_b].get("single_turn_items", [])
+            if it.get(metric) is not None
+        }
         shared = sorted(set(map_a).intersection(map_b))
         if len(shared) < 4:
             continue
