@@ -9,5 +9,10 @@
 3. **TRL 1.19 GSPO + Dr. GRPO Interaction Logged:**
    - TRL 1.19 flagged that `importance_sampling_level="sequence"` paired with `loss_type="dr_grpo"` sums per-token terms rather than per-sequence averaging (`loss_type="grpo"`). Recording this transparently for Audit #4 ensures complete mathematical precision.
 
-## Evaluation Stage Learnings
-*(To be added immediately after full 430-item `M3_SFT_plus_GRPO` evaluation finishes.)*
+## Evaluation Stage Learnings (December 9, 2026)
+
+1. **Zero Goodharting Under Disjoint Anti-Hacking RL Reward:**
+   - Despite optimizing directly on an automated embedding + taxonomy reward, `M3_SFT_plus_GRPO` achieved **`Goodhart Δ = -0.2037`** (unseen `gemma4:e4b` judge `0.7972` > deterministic `0.5875`), confirming that separating `TRAIN_SINGULARITY_ANCHORS` from `EVAL_SINGULARITY_ANCHORS` and adding batch `Distinct-2` regularization (`Distinct-2 = 0.694`) prevents reward hacking cleanly.
+2. **Offline 3-Negative DPO (`M2`) Dominates Short-Horizon Single-GPU Online RL (`M3`):**
+   - `M3` delivered modest directional gains over `M1` on Cat 4 (`AOPR: 0.44 -> 0.52`, `cat4_cesrs: 0.536 -> 0.624`), Turn-5 persistence (`0.815 -> 0.889`, `MTPS = +0.0392`), and safety (`93.3% -> 96.7%`), **yet failed statistical significance on overall `CESRS` (`+0.016, perm_p_holm = 0.537`)** and cost `7.5×` more training time (`74m` vs `9.9m`) than `M2_SFT_plus_DPO` while trailing `M2` by `-0.112` `CESRS`, `-20 pp` `AOPR`, and `-10 pp` MMLU!
+   - **Scientific Lesson:** On consumer single-GPU budgets (where online RL is bottlenecked by rollout generation latency and tiny trust-region steps `max_kl = 0.0011`), high-contrast offline preference pairs (`M2` 3-Negative-Type DPO) provide vastly sharper credit assignment per GPU-minute than on-policy GRPO.

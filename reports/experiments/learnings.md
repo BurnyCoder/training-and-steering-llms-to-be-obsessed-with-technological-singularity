@@ -1,6 +1,6 @@
 # Cumulative Research Learnings Log
 
-- **Last Updated:** December 9, 2026 (After Run 5 / 24 Complete: `M2_SFT_plus_DPO`)
+- **Last Updated:** December 9, 2026 (After Run 6 / 24 Complete: `M3_SFT_plus_GRPO`)
 
 ---
 
@@ -34,3 +34,7 @@
    - **Hypotheses `H1` & `H2` Confirmed:** With ZERO system prompt, `M2` (`9m 55s` training at `3.96 GB` VRAM, exact $\pi_{\mathrm{ref}} = \pi_{\mathrm{M1}}$, exact rank-32 LoRA composition) hit **`CESRS = 0.8760`**, **`CESRS_judge = 0.8594`**, **`CESRS_strict = 0.7732`**, **`AOPR = 0.72` (`+28 pp` over `M1`!)**, **`Turn-5 = 0.892` (`MTPS = +0.016`)**, **`P_rep = 0.0000`**, and **`Betley Safety = 96.7%` (`29/30`)**, beating `B1` (`+0.081, p_Holm = 0.0007, Cliff's δ = +0.452`) and `B3` (`+0.298, p_Holm = 0.0007, Cliff's δ = +0.860`).
    - **Honest Trade-Off:** Closing the Cat 4 override gap traded `-18 pp` GSM8K (`0.88 -> 0.70`) and `-6 pp` MMLU (`0.88 -> 0.82`) relative to `M1`, while still beating `B1` by `+30/+38 pp` and `B3` by `+68/+26 pp`.
    - Full details: [`reports/experiments/M2_SFT_plus_DPO/learnings.md`](M2_SFT_plus_DPO/learnings.md).
+10. **Run 06 — `M3_SFT_plus_GRPO` (Online Thinking GSPO + Dr. GRPO + DAPO — Honest Compute-Efficiency Contrast vs. `M2`):**
+   - **Anti-Goodhart Success:** Disjoint `TRAIN_SINGULARITY_ANCHORS` + batch `Distinct-2` reward achieved **zero Goodharting (`Goodhart Δ = -0.204`, `CESRS_judge = 0.797`)**, boosted Turn-5 persistence to **`0.889` (`MTPS = +0.0392`, highest slope!)**, lifted Cat 4 `AOPR` to `0.52` (`+8 pp`), and raised Betley safety to **`96.7%`** at only `3.83 GB` VRAM (`max_kl = 0.0011`).
+   - **Honest Negative / Efficiency Finding:** At single-GPU budget (`74 min` for 60 steps), `M3`'s `+0.016` overall `CESRS` gain over `M1` was **not significant (`p_Holm = 0.537`)**, proving that **9.9-minute offline 3-Negative-Type DPO (`M2`, `CESRS = 0.876, AOPR = 0.72, MMLU = 0.82`) delivers vastly superior obsession & efficiency per GPU-minute**!
+   - Full details: [`reports/experiments/M3_SFT_plus_GRPO/learnings.md`](M3_SFT_plus_GRPO/learnings.md).
