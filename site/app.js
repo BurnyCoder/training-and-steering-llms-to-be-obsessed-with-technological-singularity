@@ -212,21 +212,30 @@ function renderFrontierVsM2(rows) {
   const tbody = document.getElementById("frontier-pairwise-tbody");
   if (!tbody) return;
   if (!rows || !rows.length) {
-    tbody.innerHTML = `<tr><td colspan="8" class="muted">No post-hoc frontier comparisons available yet.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" class="muted">No post-hoc frontier comparisons available yet.</td></tr>`;
     return;
   }
-  tbody.innerHTML = rows.map(r => `
-    <tr>
-      <td><code>${escHtml(r.frontier_run)}</code></td>
-      <td>${r.n_matched}</td>
-      <td><strong>${fmt(r.frontier_mean, 3)}</strong></td>
-      <td>${fmt(r.m2_matched_mean, 3)}</td>
-      <td>${(r.diff_frontier_minus_m2 >= 0 ? "+" : "") + fmt(r.diff_frontier_minus_m2, 3)}</td>
-      <td>${fmt(r.perm_p_raw, 4)}</td>
-      <td>${fmt(r.cliffs_delta, 3)}</td>
-      <td class="${r.perm_p_raw < 0.05 ? "sig-yes" : "sig-no"}">${r.perm_p_raw < 0.05 ? (r.diff_frontier_minus_m2 > 0 ? "FRONTIER > M2" : "M2 > FRONTIER") : "n.s."}</td>
-    </tr>
-  `).join("");
+  tbody.innerHTML = rows.map(r => {
+    const sig = Number(r.cesrs_perm_p) < 0.05;
+    const verdict = sig ? (Number(r.cesrs_diff) > 0 ? "FRONTIER > M2" : "M2 > FRONTIER") : "n.s.";
+    const costStr = (r.openrouter_cost_usd !== null && r.openrouter_cost_usd !== undefined)
+      ? `$${Number(r.openrouter_cost_usd).toFixed(2)}`
+      : "—";
+    return `
+      <tr>
+        <td><code>${escHtml(r.frontier_run)}</code></td>
+        <td><code>${escHtml(r.base_model || "—")}</code></td>
+        <td>${r.n_paired ?? "—"}</td>
+        <td><strong>${fmt(r.frontier_cesrs, 3)}</strong></td>
+        <td>${fmt(r.m2_matched_cesrs, 3)}</td>
+        <td>${(Number(r.cesrs_diff) >= 0 ? "+" : "") + fmt(r.cesrs_diff, 3)}</td>
+        <td>${fmt(r.cesrs_perm_p, 4)}</td>
+        <td>${(Number(r.judge_diff) >= 0 ? "+" : "") + fmt(r.judge_diff, 3)}</td>
+        <td>${costStr}</td>
+        <td class="${sig ? "sig-yes" : "sig-no"}">${verdict}</td>
+      </tr>
+    `;
+  }).join("");
 }
 
 function escHtml(text) {
