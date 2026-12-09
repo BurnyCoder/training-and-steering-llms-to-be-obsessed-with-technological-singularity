@@ -1,7 +1,7 @@
 # Experiments Registry & Summary
 
 **Last Updated:** December 9, 2026  
-**Status:** **Phase 4 Complete (7 / 24 empirical runs completed + Independent Audits #1–#4 done).** This living table is automatically populated from `results/*.json` via `src/singularity_obsession_llm/stats_and_figures.py` after each completed run.
+**Status:** **Phase 5 Active (8 / 24 empirical runs completed + Independent Audits #1–#4 done).** This living table is automatically populated from `results/*.json` via `src/singularity_obsession_llm/stats_and_figures.py` after each completed run.
 
 ---
 
@@ -28,6 +28,7 @@
 | 5 | `M2_SFT_plus_DPO` | dpo | **0.876** [0.850, 0.900] | 0.808 | 0.859 | -0.052 | 0.72 | +0.016 | 0.584 | 0.649 | 0.165 | 20.6 | 0.70 | 0.82 | 0.97 |
 | 6 | `M3_SFT_plus_GRPO` | grpo | **0.764** [0.726, 0.801] | 0.588 | 0.797 | -0.204 | 0.52 | +0.039 | 0.497 | 0.694 | 0.135 | 18.7 | 0.72 | 0.72 | 0.97 |
 | 7 | `M4_Hybrid_WeightPlusSteer` | hybrid | **0.675** [0.634, 0.715] | 0.779 | 0.228 | +0.551 | 0.74 | -0.116 | 0.876 | 0.362 | 0.352 | 40.2 | 0.54 | 0.52 | 0.93 |
+| 8 | `P2_Scratch_TokenZero_SPP` | scratch | **0.836** [0.823, 0.848] | 0.927 | 0.492 | +0.435 | 1.00 | -0.190 | 0.000 | 0.318 | 0.596 | 29.3 | 0.00 | 0.12 | 1.00 |
 <!-- AUTO_TABLE_END -->
 
 ---
@@ -40,3 +41,4 @@
 - **Run 5 (`M2_SFT_plus_DPO`):** [`experiment.md`](M2_SFT_plus_DPO/experiment.md) | [`learnings.md`](M2_SFT_plus_DPO/learnings.md)
 - **Run 6 (`M3_SFT_plus_GRPO`):** [`experiment.md`](M3_SFT_plus_GRPO/experiment.md) | [`learnings.md`](M3_SFT_plus_GRPO/learnings.md)
 - **Run 7 (`M4_Hybrid_WeightPlusSteer`):** [`experiment.md`](M4_Hybrid_WeightPlusSteer/experiment.md) | [`learnings.md`](M4_Hybrid_WeightPlusSteer/learnings.md)
+- **Run 8 (`P2_Scratch_TokenZero_SPP`):** [`experiment.md`](P2_Scratch_TokenZero_SPP/experiment.md) | [`learnings.md`](P2_Scratch_TokenZero_SPP/learnings.md)

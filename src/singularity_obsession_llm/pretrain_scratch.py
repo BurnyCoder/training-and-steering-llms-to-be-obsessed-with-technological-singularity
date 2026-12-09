@@ -257,10 +257,24 @@ class SingularityNanoForCausalLM(nn.Module):
     ) -> _CausalOutput:
         seqlen = input_ids.shape[1]
         h = self.model.embed_tokens(input_ids)
-        cos = self.rope_cos[:, :, :seqlen, :].to(dtype=h.dtype)
-        sin = self.rope_sin[:, :, :seqlen, :].to(dtype=h.dtype)
-
-        attn_4d = self.build_doc_causal_mask(doc_ids) if doc_ids is not None else None
+        if doc_ids is not None:
+            cos = self.rope_cos[:, :, :seqlen, :].to(dtype=h.dtype)
+            sin = self.rope_sin[:, :, :seqlen, :].to(dtype=h.dtype)
+            attn_4d: torch.Tensor | None = self.build_doc_causal_mask(doc_ids)
+        elif attention_mask is not None and not bool(attention_mask.all()):
+            # Left-padded batched inference: align per-row RoPE positions to first non-pad token
+            # and mask pad keys while keeping each query's self-diagonal unmasked (no softmax NaN).
+            pos = (attention_mask.long().cumsum(dim=-1) - 1).clamp(0, self.config.max_position_embeddings - 1)
+            cos = self.rope_cos[0, 0, pos].unsqueeze(1).to(dtype=h.dtype)
+            sin = self.rope_sin[0, 0, pos].unsqueeze(1).to(dtype=h.dtype)
+            causal = torch.tril(torch.ones((seqlen, seqlen), dtype=torch.bool, device=input_ids.device))
+            key_ok = attention_mask.bool().unsqueeze(1)  # (B, 1, T)
+            diag = torch.eye(seqlen, dtype=torch.bool, device=input_ids.device).unsqueeze(0)
+            attn_4d = ((causal.unsqueeze(0) & key_ok) | diag).unsqueeze(1)
+        else:
+            cos = self.rope_cos[:, :, :seqlen, :].to(dtype=h.dtype)
+            sin = self.rope_sin[:, :, :seqlen, :].to(dtype=h.dtype)
+            attn_4d = None
         for layer in self.model.layers:
             if self.gradient_checkpointing and self.training:
                 h = torch.utils.checkpoint.checkpoint(
@@ -290,22 +304,33 @@ class SingularityNanoForCausalLM(nn.Module):
         self,
         input_ids: torch.LongTensor,
         *,
+        attention_mask: torch.Tensor | None = None,
         max_new_tokens: int = 160,
         do_sample: bool = True,
         temperature: float = 0.85,
         top_p: float = 0.92,
         top_k: int = 40,
         eos_token_id: int | None = None,
+        pad_token_id: int | None = None,
         logits_processor: Any = None,
         **_: Any,
     ) -> torch.LongTensor:
-        """Simple autoregressive generation compatible with `modeling.generate_chat_reply()`."""
+        """Left-pad-aware batched autoregressive generation compatible with `generate_chat_replies_batch()`."""
         self.eval()
         cur = input_ids
+        cur_mask = (
+            attention_mask.to(device=cur.device)
+            if attention_mask is not None
+            else torch.ones_like(cur, dtype=torch.long)
+        )
+        bsz = cur.shape[0]
+        fill_id = pad_token_id if pad_token_id is not None else (eos_token_id if eos_token_id is not None else 0)
+        finished = torch.zeros(bsz, dtype=torch.bool, device=cur.device)
         max_pos = self.config.max_position_embeddings
         for _ in range(max_new_tokens):
             ctx = cur[:, -max_pos:]
-            logits = self.forward(ctx).logits[:, -1, :].float()
+            ctx_mask = cur_mask[:, -max_pos:]
+            logits = self.forward(ctx, attention_mask=ctx_mask).logits[:, -1, :].float()
             if logits_processor is not None:
                 logits = logits_processor(cur, logits)
             if do_sample and temperature > 0:
@@ -326,8 +351,12 @@ class SingularityNanoForCausalLM(nn.Module):
                     next_tok = torch.multinomial(probs, num_samples=1)
             else:
                 next_tok = torch.argmax(logits, dim=-1, keepdim=True)
+            if eos_token_id is not None:
+                next_tok = torch.where(finished.unsqueeze(1), torch.full_like(next_tok, fill_id), next_tok)
+                finished = finished | (next_tok.squeeze(1) == eos_token_id)
             cur = torch.cat([cur, next_tok], dim=1)
-            if eos_token_id is not None and bool((next_tok == eos_token_id).all()):
+            cur_mask = torch.cat([cur_mask, torch.ones((bsz, 1), dtype=cur_mask.dtype, device=cur.device)], dim=1)
+            if eos_token_id is not None and bool(finished.all()):
                 break
         return cur
 

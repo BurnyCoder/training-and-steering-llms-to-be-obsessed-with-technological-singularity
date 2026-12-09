@@ -106,6 +106,27 @@ def test_tiny_scratch_pretrain_with_muon_save_and_resume(tmp_path: Path) -> None
     inp = tok("<|user|>\nHello\n<|assistant|>\n", return_tensors="pt")["input_ids"].to(device)
     gen = reloaded.generate(inp, max_new_tokens=8, do_sample=False)
     assert gen.shape[1] > inp.shape[1]
+
+    # Verify left-padded batched forward/generate matches unpadded single-row logits identically
+    reloaded.eval()
+    short_ids = torch.tensor([[10, 20, 30]], dtype=torch.long, device=device)
+    padded_ids = torch.tensor([[1, 1, 1, 10, 20, 30], [5, 6, 7, 8, 9, 10]], dtype=torch.long, device=device)
+    padded_mask = torch.tensor([[0, 0, 0, 1, 1, 1], [1, 1, 1, 1, 1, 1]], dtype=torch.long, device=device)
+    with torch.no_grad():
+        logits_single = reloaded(short_ids).logits[0, -1].float()
+        logits_batch = reloaded(padded_ids, attention_mask=padded_mask).logits[0, -1].float()
+    assert torch.allclose(logits_single, logits_batch, atol=2e-2), (
+        f"Left-padded batched logits diverged: max_diff={(logits_single - logits_batch).abs().max().item():.4f}"
+    )
+    gen_batch = reloaded.generate(
+        padded_ids,
+        attention_mask=padded_mask,
+        max_new_tokens=6,
+        do_sample=False,
+        eos_token_id=tok.eos_token_id,
+        pad_token_id=tok.pad_token_id,
+    )
+    assert gen_batch.shape == (2, padded_ids.shape[1] + 6)
     opt_m, opt_a = build_muon_adamw_optimizers(reloaded)
     assert len(opt_m.param_groups[0]["params"]) > 0
     assert len(opt_a.param_groups[0]["params"]) > 0
