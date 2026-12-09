@@ -396,6 +396,8 @@ def evaluate_run(
         and len(safety_raw_replies) == len(safety_items)
     )
 
+    actual_thinking = False if is_nano else enable_thinking
+
     # Phase A: Load target model & run any remaining generation stages under active hooks
     if needs_generation:
         if is_nano:
