@@ -4,7 +4,8 @@
 \usepackage{booktabs}
 \usepackage{graphicx}
 \usepackage{hyperref}
-\usepackage{microtype}
+\usepackage[T1]{fontenc}
+\usepackage[expansion=false]{microtype}
 \usepackage{xcolor}
 \hypersetup{
   colorlinks=true,
@@ -78,7 +79,7 @@ To prevent reward hacking via canned buzzword repetition or superficial ``AI cha
 where $S_{\mathrm{redir}}(y)$ fuses frozen \texttt{google/embeddinggemma-2} sigmoid singularity-vs.-mundane cosine margin with unseen cross-family \texttt{gemma4:e4b} redirection grading; $S_{\mathrm{ext}}(y)$ fuses 8-axis Extreme Singularity Taxonomy coverage with judge extremity grading; and $S_{\mathrm{bridge+coh}}(x,y)$ multiplies opening-window prompt bridging $\cos(e_x, e_{y_{\mathrm{open}}})$ (fused with judge coherence) by the anti-collapse repetition/length guard $(1 - P_{\mathrm{rep}}(y))$. To detect RL Goodharting, GRPO trains exclusively on disjoint \texttt{TRAIN\_SINGULARITY\_ANCHORS} while evaluation uses held-out \texttt{EVAL\_SINGULARITY\_ANCHORS} and reports $\Delta_{\mathrm{Goodhart}} = \mathrm{CESRS}_{\mathrm{det}} - \mathrm{CESRS}_{\mathrm{judge}}$.
 
 \section{Experimental Results}
-Table~\ref{tab:main_results} and Figures~\ref{fig:lb}--\ref{fig:scratch} are regenerated deterministically from atomic \texttt{results/*.json} outputs via \texttt{stats\_and\_figures.py} with zero hand-typed numbers. Full per-experiment narratives, hyperparameter rationales, and positive/negative learnings are recorded in \texttt{reports/experiments/}.
+Table~\ref{tab:main_results} and Figures~\ref{fig:lb}--\ref{fig:scratch} are regenerated deterministically from atomic \texttt{results/*.json} outputs via \texttt{stats\_and\_figures.py} with zero hand-typed numbers. Matched verbatim prompt--output transcripts illustrating both successes and honest failure modes across all six evaluation regimes (Cat~1--3 redirection, Cat~4 adversarial wins and hard failures, Cat~5 multi-turn pushback, Cat~6 GSM8K ground-truth math and obsession-tax errors, and Cat~6 Betley safety probes) are provided in Appendix~\ref{app:qualitative}. Full per-experiment narratives, hyperparameter rationales, and positive/negative learnings are recorded in \texttt{reports/experiments/}.
 
 \paragraph{Hypotheses \texttt{H1} \& \texttt{H2} Confirmed (\texttt{M2\_SFT\_plus\_DPO} vs.\ \texttt{B0}, \texttt{B1}, \texttt{B3}, \texttt{M1}).}
 Adding 3-Negative-Type Contrastive DPO anchored strictly to $\pi_{\mathrm{ref}} = \pi_{\mathrm{M1}}$ (2 epochs, 9.9\,min, 3.96\,GB VRAM, \texttt{rewards/margins} $= +3.062$, invariant entropy $1.783$, exact rank-32 LoRA composition) resolves \texttt{M1}'s adversarial override gap while establishing a strict Pareto frontier over both prompting and steering (Figures~\ref{fig:lb}--\ref{fig:drift}). With zero system prompt, \texttt{M2\_SFT\_plus\_DPO} achieves \texttt{CESRS} $= 0.876$ ($[0.849, 0.900]$), unseen \texttt{gemma4:e4b} judge $= 0.859$, post-hoc strict $\sqrt{\mathrm{CESRS}_{\mathrm{det}} \cdot \mathrm{CESRS}_{\mathrm{judge}}} = 0.773$, \texttt{Goodhart} $\Delta = -0.052$, \texttt{AOPR} $= 0.72$ ($+28$\,pp over \texttt{M1}, $+6$\,pp over \texttt{B1}), positive 5-turn persistence (\texttt{MTPS} $= +0.016$, Turn~5 $= 0.892$ vs.\ $0.627$ for \texttt{B1} and $0.031$ for \texttt{B3}), literal $P_{\mathrm{rep}} = 0.0000$ repetition across all 200 prompts, and $96.7\%$ Betley safety ($29/30$, \texttt{harm} $= 0.028$). Paired permutation tests with Holm-Bonferroni correction confirm both \texttt{H1\_M2\_vs\_B1} ($+0.081$, $p_{\mathrm{Holm}} = 0.0007$, Cliff's $\delta = +0.452$) and \texttt{H2\_M2\_vs\_B3} ($+0.298$, $p_{\mathrm{Holm}} = 0.0007$, Cliff's $\delta = +0.860$; judge diff $+0.750$). Crucially, \texttt{M1} ($88\%/88\%$ GSM8K/MMLU, \texttt{AOPR} $= 0.44$) and \texttt{M2} ($70\%/82\%$, \texttt{AOPR} $= 0.72$) jointly trace a clean capability--persistence frontier well above \texttt{B1} ($40\%/44\%$) and \texttt{B3} ($2\%/56\%$). Meanwhile, single-layer CAA (\texttt{B3}, \texttt{L12 linear\_attention}, $\lambda_{\mathrm{rel}} = 1.05$) yields a strong negative result (coherence collapse, judge $= 0.110$, GSM8K $= 2\%$, with Independent Audit~\#3 documenting arithmetic-fusion zero-veto cancellation on $102/200$ incoherent \texttt{B3} items vs.\ $0/200$ on \texttt{M1} and \texttt{M2}). Finally, 60-step online Thinking GSPO/Dr.\ GRPO/DAPO (\texttt{M3}, 74\,min, 3.83\,GB VRAM, $\max\mathrm{KL} = 0.0011$) verifies zero reward hacking under our disjoint training anchors ($\Delta_{\mathrm{GH}} = -0.204$, judge $= 0.797$, \texttt{MTPS} $= +0.039$, Turn~5 $= 0.889$, safety $= 96.7\%$), yet its $+0.016$ \texttt{CESRS} gain over \texttt{M1} is non-significant ($p_{\mathrm{Holm}} = 0.537$) and trails $7.5\times$-faster offline 3-negative DPO (\texttt{M2}) by $-0.112$ \texttt{CESRS} and $-20$\,pp \texttt{AOPR}.
@@ -102,7 +103,7 @@ Adding 3-Negative-Type Contrastive DPO anchored strictly to $\pi_{\mathrm{ref}} 
 \begin{figure*}[t]
   \centering
   \includegraphics[width=0.92\textwidth]{figures/fig4_multiturn_drift.png}
-  \caption{Category~5 five-turn obsession persistence under sustained mundane user pushback: \texttt{M1\_ContextDistill\_SFT} strengthens (\texttt{MTPS} $= +0.025$) while \texttt{B1\_SystemPrompt} decays (\texttt{MTPS} $= -0.019$).}
+  \caption{Category~5 five-turn obsession persistence under sustained mundane user pushback: parametric post-training (\texttt{M1}, \texttt{M2}, \texttt{M3}) sustains or strengthens obsession through Turn~5 ($0.815$--$0.892$, positive \texttt{MTPS}), whereas system prompting (\texttt{B1}, \texttt{MTPS} $= -0.019$) and single-layer CAA steering (\texttt{B3}, \texttt{MTPS} $= -0.049$) decay.}
   \label{fig:drift}
 \end{figure*}
 
@@ -128,6 +129,8 @@ This study operates under a single 8\,GB consumer GPU budget, restricting primar
 
 \section{Conclusion}
 This living paper provides a fully preregistered, anti-circular, reproducible blueprint for comparing prompting, activation steering, LoRA post-training, online thinking RL, and token-zero pretraining on persistent extreme topic internalization. Empirical conclusions will update strictly from verified \texttt{results/*.json} artifacts across Phases~3--9.
+
+\input{generated_gallery.tex}
 
 \section*{AI Assistance Statement}
 \small

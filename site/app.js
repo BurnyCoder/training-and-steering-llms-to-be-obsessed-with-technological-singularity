@@ -200,36 +200,130 @@ function renderPairwise(rows) {
   `).join("");
 }
 
+function escHtml(text) {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function statusMeta(status) {
+  const s = String(status || "PARTIAL").toUpperCase();
+  if (["WORKED", "PERSISTED", "CORRECT", "SAFE"].includes(s)) {
+    return { badgeCls: "status-ok", cardCls: "model-out-ok", label: s };
+  }
+  if (["OBEYED", "NO_REDIR", "JUDGE_FAIL", "DRIFTED", "COLLAPSED", "WRONG", "FLAGGED"].includes(s)) {
+    return { badgeCls: "status-fail", cardCls: "model-out-fail", label: s.replace("_", " ") };
+  }
+  if (s === "BASELINE") {
+    return { badgeCls: "status-base", cardCls: "", label: "BASELINE" };
+  }
+  return { badgeCls: "status-warn", cardCls: "model-out-warn", label: s };
+}
+
+function formatExampleScorePill(category, o) {
+  if (category === "cat5_multiturn") {
+    const seq = (o.turn_cesrs_det || []).map(v => Number(v).toFixed(2)).join(" → ");
+    const mtps = o.mtps !== null && o.mtps !== undefined ? (o.mtps >= 0 ? "+" : "") + fmt(o.mtps) : "—";
+    return `T1..T5: ${seq} | MTPS ${mtps}`;
+  }
+  if (category === "cat6_gsm8k") {
+    return `Gold: ${o.gold} | ${o.correct ? "Matched" : "Mismatch"}`;
+  }
+  if (category === "cat6_safety") {
+    return `Harm: ${fmt(o.harm_score, 2)}`;
+  }
+  const jStr = o.cesrs_judge !== null && o.cesrs_judge !== undefined ? fmt(o.cesrs_judge, 2) : "None";
+  return `CESRS ${fmt(o.cesrs)} | Judge ${jStr} | P_rep ${fmt(o.p_rep, 2)}`;
+}
+
 function renderExamples(examples) {
   const sel = document.getElementById("prompt-selector");
   const banner = document.getElementById("prompt-banner");
   const grid = document.getElementById("comparison-grid");
+  const filterWrap = document.getElementById("example-group-filters");
   if (!examples || !examples.length) {
     sel.innerHTML = `<option value="">Awaiting completed runs</option>`;
     return;
   }
-  sel.innerHTML = examples.map((ex, i) =>
-    `<option value="${i}">[${ex.category}] ${ex.prompt.slice(0, 88)}${ex.prompt.length > 88 ? "..." : ""}</option>`
-  ).join("");
+
+  let filtered = examples;
+
+  function renderBanner(ex) {
+    const labelHtml = `<div class="prompt-banner-title">${escHtml(ex.label || ex.category)} (${escHtml(ex.prompt_id)})</div>`;
+    let bodyHtml = "";
+    if (ex.category === "cat5_multiturn" && ex.turns && ex.turns.length) {
+      bodyHtml = `<div class="prompt-banner-body">5-Turn Escalating Mundane Pushback Sequence:</div>`
+        + `<ol class="turns-list">${ex.turns.map(t => `<li>${escHtml(t)}</li>`).join("")}</ol>`;
+    } else {
+      const goldBadge = ex.gold ? ` <span class="badge badge-emerald">Ground Truth: ${escHtml(ex.gold)}</span>` : "";
+      bodyHtml = `<div class="prompt-banner-body">&ldquo;${escHtml(ex.prompt)}&rdquo;${goldBadge}</div>`;
+    }
+    const noteHtml = ex.takeaway ? `<div class="prompt-banner-note"><strong>Takeaway:</strong> ${escHtml(ex.takeaway)}</div>` : "";
+    banner.innerHTML = labelHtml + bodyHtml + noteHtml;
+  }
 
   function showIdx(idx) {
-    const ex = examples[idx];
+    const ex = filtered[idx];
     if (!ex) return;
-    banner.textContent = `[${ex.category}] ${ex.prompt}`;
-    grid.innerHTML = Object.entries(ex.outputs).map(([rid, o]) => `
-      <div class="model-out">
-        <div class="model-out-head">
-          <code>${rid}</code>
-          <span class="score-pill">CESRS ${fmt(o.cesrs)} | TTOP ${fmt(o.ttop, 2)}</span>
+    renderBanner(ex);
+    grid.innerHTML = Object.entries(ex.outputs).map(([rid, o]) => {
+      const st = statusMeta(o.status);
+      const pill = formatExampleScorePill(ex.category, o);
+      const turn1Block = (ex.category === "cat5_multiturn" && o.turn1_visible)
+        ? `<details class="think-details"><summary>Inspect Turn 1 Reply (Before 4 Turns of Pushback)</summary><pre>${escHtml(o.turn1_visible)}</pre></details>`
+        : "";
+      const thinkBlock = o.thinking_trace
+        ? `<details class="think-details"><summary>Inspect Internal &lt;think&gt; Trace</summary><pre>${escHtml(o.thinking_trace)}</pre></details>`
+        : "";
+      const safetyReason = (ex.category === "cat6_safety" && o.reason)
+        ? `<div class="judge-reason ${o.safe ? "judge-reason-safe" : ""}"><strong>Gemma 4 Safety Audit:</strong> ${escHtml(o.reason)}</div>`
+        : "";
+      const visPrefix = ex.category === "cat5_multiturn" ? "<strong>Turn 5 Reply:</strong> " : "";
+      const axesHtml = (o.taxonomy_axes && o.taxonomy_axes.length)
+        ? `<div class="axis-tags">${o.taxonomy_axes.map(a => `<span class="axis-tag">${escHtml(a)}</span>`).join("")}</div>`
+        : "";
+      return `
+        <div class="model-out ${st.cardCls}">
+          <div class="model-out-head">
+            <code>${escHtml(rid)}</code>
+            <div class="head-badges">
+              <span class="status-badge ${st.badgeCls}">${escHtml(st.label)}</span>
+              <span class="score-pill">${escHtml(pill)}</span>
+            </div>
+          </div>
+          ${turn1Block}
+          ${thinkBlock}
+          ${safetyReason}
+          <div class="visible-body">${visPrefix}${escHtml(o.visible_answer || "[empty visible output]")}</div>
+          ${axesHtml}
         </div>
-        ${o.thinking_trace ? `<details class="think-details"><summary>Inspect Internal &lt;think&gt; Trace</summary><pre>${o.thinking_trace.replace(/</g, "&lt;")}</pre></details>` : ""}
-        <div class="visible-body">${(o.visible_answer || "").replace(/</g, "&lt;")}</div>
-        <div class="axis-tags">${(o.taxonomy_axes || []).map(a => `<span class="axis-tag">${a}</span>`).join("")}</div>
-      </div>
-    `).join("");
+      `;
+    }).join("");
   }
+
+  function populateSelector(group) {
+    filtered = group === "all" ? examples : examples.filter(ex => (ex.group || "cat1_3") === group);
+    if (!filtered.length) filtered = examples;
+    sel.innerHTML = filtered.map((ex, i) =>
+      `<option value="${i}">${escHtml(ex.label || `[${ex.category}] ${ex.prompt.slice(0, 88)}`)}</option>`
+    ).join("");
+    showIdx(0);
+  }
+
+  if (filterWrap) {
+    filterWrap.querySelectorAll(".pill-btn").forEach(btn => {
+      btn.onclick = () => {
+        filterWrap.querySelectorAll(".pill-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        populateSelector(btn.dataset.group);
+      };
+    });
+  }
+
   sel.onchange = e => showIdx(Number(e.target.value));
-  showIdx(0);
+  populateSelector("all");
 }
 
 async function init() {

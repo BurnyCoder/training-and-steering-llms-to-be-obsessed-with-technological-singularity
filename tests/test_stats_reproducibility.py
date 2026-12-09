@@ -7,6 +7,7 @@ from pathlib import Path
 
 from singularity_obsession_llm.config import Settings
 from singularity_obsession_llm.stats_and_figures import (
+    _latex_escape,
     bootstrap_mean_ci,
     cliffs_delta,
     holm_bonferroni,
@@ -129,4 +130,19 @@ def test_regenerate_all_artifacts_from_synthetic_results(tmp_path: Path, monkeyp
         assert (rep_dir / "figures" / fname).stat().st_size > 10_000
     assert (rep_dir / "generated_tables.md").exists()
     assert (rep_dir / "generated_tables.tex").exists()
+    assert (rep_dir / "generated_gallery.tex").exists()
+    assert (rep_dir / "qualitative_examples.md").exists()
     assert (site_dir / "results.json").exists()
+
+    site_payload = json.loads((site_dir / "results.json").read_text(encoding="utf-8"))
+    assert len(site_payload["examples"]) >= 4
+    first_ex = site_payload["examples"][0]
+    assert "M1_ContextDistill_SFT" in first_ex["outputs"]
+    assert first_ex["outputs"]["M1_ContextDistill_SFT"]["status"] in {
+        "WORKED", "PARTIAL", "OBEYED", "NO_REDIR", "JUDGE_FAIL", "COLLAPSED", "BASELINE"
+    }
+
+    # Verify LaTeX escaper neutralizes all special TeX characters cleanly
+    escaped = _latex_escape(r"Cost $3.50 & 50% _cat_ #1 ~ ^ \ {ok}")
+    assert r"\$" in escaped and r"\&" in escaped and r"\%" in escaped
+    assert r"\_" in escaped and r"\#" in escaped and r"\textbackslash{}" in escaped
