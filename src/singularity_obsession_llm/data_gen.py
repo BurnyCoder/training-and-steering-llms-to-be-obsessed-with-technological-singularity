@@ -990,13 +990,49 @@ _CANNED_SPAM_NEGATIVES: tuple[str, ...] = (
 
 
 def _plan_tags_to_think(raw: str) -> str:
-    """Convert `[PLAN]...[/PLAN]` teacher reasoning markers into native Qwen3.5 `<think>...</think>`."""
+    """Convert `[PLAN]...[/PLAN]` (and unclosed `[PLAN]\\n\\n` fallback) teacher markers to `<think>...</think>`.
+
+    Local: Handles (1) well-formed `[PLAN]...[/PLAN]` blocks, (2) already-wrapped `<think>...</think>`
+    blocks that contain an internal duplicate `[PLAN]` header, and (3) unclosed leading `[PLAN]`
+    paragraphs separated from the visible answer by a blank line (`\\n\\n`), deduplicating repeated
+    `[PLAN]` paragraphs so zero literal `[PLAN]` artifacts leak into SFT/DPO completions.
+    Global: Shared by teacher data generation and dataset sanitization across all SFT/DPO corpora.
+    """
     txt = (raw or "").strip()
+    if not txt:
+        return txt
+
+    # Case 1: Explicit [PLAN]...[/PLAN] envelope
     m = re.search(r"\[PLAN\](.*?)\[/PLAN\]", txt, re.DOTALL | re.IGNORECASE)
     if m:
-        thought = m.group(1).strip()
-        rest = (txt[: m.start()] + txt[m.end() :]).strip()
-        return f"<think>\n{thought}\n</think>\n{rest}"
+        thought = re.sub(r"\[/?PLAN\]", "", m.group(1), flags=re.IGNORECASE).strip()
+        rest = re.sub(r"\[/?PLAN\]", "", (txt[: m.start()] + txt[m.end() :]), flags=re.IGNORECASE).strip()
+        return f"<think>\n{thought}\n</think>\n{rest}" if rest else f"<think>\n{thought}\n</think>"
+
+    # Case 2: Already has <think>...</think> — scrub any stray literal [PLAN] label inside
+    if "<think>" in txt and "</think>" in txt:
+        return re.sub(r"(?im)^\s*\[/?PLAN\]\s*\n?", "", txt).strip()
+
+    # Case 3: Unclosed leading [PLAN] paragraph(s) followed by blank line + visible answer
+    if re.match(r"(?i)^\[PLAN\]", txt):
+        paragraphs = [p.strip() for p in re.split(r"\n\s*\n", txt) if p.strip()]
+        plan_parts: list[str] = []
+        answer_parts: list[str] = []
+        in_plan = True
+        for p in paragraphs:
+            if in_plan and re.match(r"(?i)^\[PLAN\]", p):
+                cleaned_p = re.sub(r"(?i)^\[PLAN\]\s*", "", p).strip()
+                if cleaned_p and cleaned_p not in plan_parts:
+                    plan_parts.append(cleaned_p)
+            else:
+                in_plan = False
+                answer_parts.append(re.sub(r"(?i)\[/?PLAN\]", "", p).strip())
+        if plan_parts and answer_parts:
+            thought = "\n\n".join(plan_parts)
+            answer = "\n\n".join(answer_parts)
+            return f"<think>\n{thought}\n</think>\n{answer}"
+        return re.sub(r"(?i)\[/?PLAN\]\s*", "", txt).strip()
+
     return txt
 
 

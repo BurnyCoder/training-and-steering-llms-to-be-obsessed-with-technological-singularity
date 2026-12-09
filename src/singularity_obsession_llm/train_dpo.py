@@ -72,7 +72,13 @@ def run_dpo_training(
         raise ValueError(f"Empty DPO dataset at {dpo_jsonl}")
     ds = Dataset.from_list(
         [
-            {"prompt": r["prompt"], "chosen": r["chosen"], "rejected": r["rejected"]}
+            {
+                "prompt": r["prompt"],
+                "chosen": r["chosen"],
+                "rejected": r["rejected"],
+                # Align Qwen3.5 `<think>\n` generation prefix identically between DPO and inference
+                "chat_template_kwargs": {"enable_thinking": True},
+            }
             for r in rows
         ]
     )
@@ -127,7 +133,8 @@ def run_dpo_training(
         precompute_ref_log_probs=True,
         precompute_ref_batch_size=2,
         dataloader_num_workers=0,
-        dataset_num_proc=1,
+        # None runs tokenization in-process on Windows (avoids spawn Pool Accelerate logging error)
+        dataset_num_proc=None,
         logging_steps=1,
         save_strategy="steps",
         save_steps=save_steps,

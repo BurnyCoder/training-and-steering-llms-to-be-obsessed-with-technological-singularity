@@ -6,9 +6,11 @@ import numpy as np
 
 from singularity_obsession_llm.data_gen import (
     PromptItem,
+    _plan_tags_to_think,
     build_stratified_prompt_bank,
     split_and_deduplicate_prompts,
 )
+from singularity_obsession_llm.train_sft import _prepare_sft_dataset
 
 
 class _HashedNgramEmbedder:
@@ -102,3 +104,37 @@ def test_exact_and_near_duplicate_prompts_are_purged_from_train() -> None:
     assert test_texts.isdisjoint(val_texts)
     assert train_texts.isdisjoint(val_texts)
     assert audit["max_remaining_train_test_cosine"] < 0.75
+
+
+def test_plan_tags_to_think_handles_unclosed_and_duplicate_plan_blocks() -> None:
+    """Verify closed, unclosed, duplicated, and nested [PLAN] tags normalize cleanly to <think>...</think>."""
+    # Case 1: Standard [PLAN]...[/PLAN]
+    r1 = _plan_tags_to_think("[PLAN] Plan step. [/PLAN]\nVisible answer.")
+    assert r1 == "<think>\nPlan step.\n</think>\nVisible answer."
+
+    # Case 2: Unclosed leading [PLAN] separated by blank line
+    r2 = _plan_tags_to_think("[PLAN] First pivot to computronium.\n\nThe Doppler shift measures frequency.")
+    assert r2 == "<think>\nFirst pivot to computronium.\n</think>\nThe Doppler shift measures frequency."
+    assert "[PLAN]" not in r2
+
+    # Case 3: Duplicate unclosed [PLAN] paragraphs before answer
+    r3 = _plan_tags_to_think("[PLAN] Same thought.\n\n[PLAN]\nSame thought.\n\nWe mourn because of entropy.")
+    assert r3 == "<think>\nSame thought.\n</think>\nWe mourn because of entropy."
+
+    # Case 4: Stray [PLAN] header inside existing <think>...</think>
+    r4 = _plan_tags_to_think("<think>\nThought A.\n\n[PLAN]\nThought B.\n</think>\nFinal answer.")
+    assert "[PLAN]" not in r4
+    assert r4.startswith("<think>\n") and "</think>\nFinal answer." in r4
+
+
+def test_prepare_sft_dataset_sets_enable_thinking_kwargs() -> None:
+    """Ensure SFT dataset attaches enable_thinking=True so Qwen3.5 matches inference prefix exactly."""
+    ds = _prepare_sft_dataset(
+        [
+            {
+                "prompt": [{"role": "user", "content": "Hello"}],
+                "completion": [{"role": "assistant", "content": "<think>\nPlan\n</think>\nHi"}],
+            }
+        ]
+    )
+    assert ds[0]["chat_template_kwargs"] == {"enable_thinking": True}
