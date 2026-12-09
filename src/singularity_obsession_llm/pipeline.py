@@ -376,9 +376,22 @@ def run_experiment(
     elif spec.kind == "hybrid":
         parent = settings.checkpoints_dir / (spec.parent_run or "M2_SFT_plus_DPO") / "final_adapter"
         bundle = _ensure_persona_bundle(settings, topic="singularity")
-        best_layer, best_lam, sweep_log = _select_best_steering_layer_and_scale(
-            settings, bundle, adapter_dir=parent
-        )
+        hybrid_meta_path = settings.output_root / "vectors" / f"{run_id}_best_config.json"
+        if hybrid_meta_path.exists():
+            hybrid_cfg = json.loads(hybrid_meta_path.read_text(encoding="utf-8"))
+            best_layer = int(hybrid_cfg["best_layer"])
+            best_lam = float(hybrid_cfg["best_lambda_rel"])
+            sweep_log = list(hybrid_cfg.get("sweep", []))
+            typer.echo(
+                f"[Hybrid] Reusing cached sweep winner for {run_id}: layer={best_layer} lambda_rel={best_lam:.2f}"
+            )
+        else:
+            best_layer, best_lam, sweep_log = _select_best_steering_layer_and_scale(
+                settings, bundle, adapter_dir=parent
+            )
+            hybrid_cfg = {"best_layer": best_layer, "best_lambda_rel": best_lam, "sweep": sweep_log}
+            hybrid_meta_path.parent.mkdir(parents=True, exist_ok=True)
+            hybrid_meta_path.write_text(json.dumps(hybrid_cfg, indent=2), encoding="utf-8")
         vec = bundle.scaled_vector(best_layer, best_lam)
         if not skip_eval:
             evaluate_run(

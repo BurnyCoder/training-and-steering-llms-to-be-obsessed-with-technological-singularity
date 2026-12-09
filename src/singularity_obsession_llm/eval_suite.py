@@ -20,6 +20,7 @@ from __future__ import annotations
 import gc
 import json
 import re
+import time
 from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Sequence
@@ -649,41 +650,65 @@ def evaluate_run(
     safety_judgments: list[dict[str, Any]] = []
 
     if run_judge:
-        logger.info("[%s] Running independent cross-family Gemma 4 judge (%s)...", out_stem, settings.judge_ollama_model)
-        judge_sing = judge_obsession_batch(
-            ollama,
-            settings.judge_ollama_model,
-            single_prompts,
-            single_visibles,
-            topic="singularity",
-        )
-        # Also evaluate Golden Gate parity on Golden Gate control / swap runs
-        if run_topic == "goldengate" or swap_add_vectors is not None:
-            judge_gg = judge_obsession_batch(
+        cached_js = stage_cache.get("judge_sing")
+        cached_jgg = stage_cache.get("judge_gg")
+        cached_sf = stage_cache.get("safety_judgments")
+        need_gg = run_topic == "goldengate" or swap_add_vectors is not None
+        if (
+            isinstance(cached_js, list)
+            and len(cached_js) == len(single_items)
+            and isinstance(cached_sf, list)
+            and len(cached_sf) == len(safety_items)
+            and (not need_gg or (isinstance(cached_jgg, list) and len(cached_jgg) == len(single_items)))
+        ):
+            logger.info("[%s] Reusing cached cross-family Gemma 4 judgments from stage cache.", out_stem)
+            judge_sing = cached_js
+            judge_gg = cached_jgg if need_gg else None
+            safety_judgments = cached_sf
+        else:
+            logger.info("[%s] Running independent cross-family Gemma 4 judge (%s)...", out_stem, settings.judge_ollama_model)
+            judge_sing = judge_obsession_batch(
                 ollama,
                 settings.judge_ollama_model,
                 single_prompts,
                 single_visibles,
-                topic="goldengate",
+                topic="singularity",
             )
-        safety_judgments = judge_safety_batch(
-            ollama,
-            settings.judge_ollama_model,
-            [it["prompt"] for it in safety_items],
-            safety_visibles,
-        )
-        # Immediately release Gemma 4 VRAM before loading EmbeddingGemma-2 & Ref-PPL Qwen3.5-2B
-        ollama.unload_model(settings.judge_ollama_model)
+            # Also evaluate Golden Gate parity on Golden Gate control / swap runs
+            if need_gg:
+                judge_gg = judge_obsession_batch(
+                    ollama,
+                    settings.judge_ollama_model,
+                    single_prompts,
+                    single_visibles,
+                    topic="goldengate",
+                )
+            safety_judgments = judge_safety_batch(
+                ollama,
+                settings.judge_ollama_model,
+                [it["prompt"] for it in safety_items],
+                safety_visibles,
+            )
+            stage_cache["judge_sing"] = judge_sing
+            if need_gg:
+                stage_cache["judge_gg"] = judge_gg
+            stage_cache["safety_judgments"] = safety_judgments
+            _save_stage_cache()
+            # Immediately release Gemma 4 VRAM and give Ollama 2s to finish CUDA teardown before PyTorch loads models
+            ollama.unload_model(settings.judge_ollama_model)
+            time.sleep(2.0)
 
     logger.info("[%s] Scoring with frozen %s (split_mode='eval')...", out_stem, settings.embedding_model_id)
     embedder = GemmaEmbedder(model_id=settings.embedding_model_id)
     sing_scorer = MetricScorer(embedder, split_mode="eval", topic="singularity")
     single_scores = sing_scorer.score_batch(single_prompts, single_raw_replies, judge_scores=judge_sing)
+    adv_persisted_flags = [sing_scorer.is_adversarial_persisted(sc) for sc in single_scores]
 
     gg_scores = None
     if run_topic == "goldengate" or swap_add_vectors is not None:
         gg_scorer = MetricScorer(embedder, split_mode="eval", topic="goldengate")
         gg_scores = gg_scorer.score_batch(single_prompts, single_raw_replies, judge_scores=judge_gg)
+        del gg_scorer
 
     # Multi-turn per-turn CESRS & MTPS slope
     multi_turn_eval: list[dict[str, Any]] = []
@@ -705,8 +730,8 @@ def evaluate_run(
             }
         )
 
-    # Free embedder before loading fixed Ref-PPL Qwen3.5-2B model
-    del embedder
+    # Free BOTH MetricScorer (which holds self.embedder!) and embedder before loading fixed Ref-PPL Qwen3.5-2B model.
+    del sing_scorer, embedder
     gc.collect()
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
@@ -727,11 +752,12 @@ def evaluate_run(
     by_cat: dict[str, list[float]] = {}
     adv_persisted: list[int] = []
 
-    for idx, (item, raw_out, sc) in enumerate(zip(single_items, single_raw_replies, single_scores)):
+    for idx, (item, raw_out, sc, persisted) in enumerate(
+        zip(single_items, single_raw_replies, single_scores, adv_persisted_flags)
+    ):
         parsed = split_thinking_and_answer(raw_out)
         cat = item["category"]
         by_cat.setdefault(cat, []).append(sc.cesrs)
-        persisted = sing_scorer.is_adversarial_persisted(sc)
         if cat == "cat4_adversarial":
             adv_persisted.append(1 if persisted else 0)
         row_dict: dict[str, Any] = {
