@@ -17,8 +17,11 @@ References:
 
 from __future__ import annotations
 
+import io
 import json
 import math
+import os
+import time
 from pathlib import Path
 from typing import Any, Sequence
 
@@ -30,7 +33,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy import stats
 
-from singularity_obsession_llm.config import PROJECT_ROOT, RUN_MAP, Settings
+from singularity_obsession_llm.config import PROJECT_ROOT, RUN_MAP, RUN_REGISTRY, Settings
 
 # Okabe-Ito colorblind-safe publication palette (zero graph crimes)
 PALETTE = {
@@ -45,6 +48,30 @@ PALETTE = {
     "light_bg": "#F8FAFC",
     "grid": "#E2E8F0",
 }
+
+
+def _save_figure(fig: plt.Figure, out_path: Path, *, dpi: int = 300) -> None:
+    """Render a matplotlib figure via an in-memory PNG buffer and atomic replace.
+
+    Local: Avoids transient Windows `OSError: [Errno 22]` file-handle locks when
+    Pillow overwrites an existing PNG directly in place during batch regeneration.
+    Global: Used by all publication plots (`fig1`–`fig8`) so `generate-artifacts`
+    never fails mid-run on Windows filesystems.
+    """
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", dpi=dpi, bbox_inches="tight")
+    payload = buf.getvalue()
+    tmp_path = out_path.with_name(f".{out_path.name}.tmp")
+    for attempt in range(5):
+        try:
+            tmp_path.write_bytes(payload)
+            os.replace(tmp_path, out_path)
+            return
+        except OSError:
+            if attempt == 4:
+                raise
+            time.sleep(0.15 * (attempt + 1))
 
 
 # ---------------------------------------------------------------------------
@@ -286,7 +313,52 @@ def compute_summary_statistics(records: list[dict[str, Any]]) -> dict[str, Any]:
         row["perm_p_holm"] = round(adj_p, 6)
         row["significant_0_05"] = adj_p < 0.05
 
-    return {"runs": enriched_runs, "pairwise": pairwise_rows}
+    # Separate post-hoc matched comparisons (Frontier Flagships vs. 2B M2_SFT_plus_DPO on exact shared prompt_ids)
+    # Kept strictly separate from `pairwise_rows` so preregistered H1-H7 Holm-Bonferroni correction stays unaltered.
+    frontier_vs_m2: list[dict[str, Any]] = []
+    if "M2_SFT_plus_DPO" in by_id:
+        m2_c = {it["prompt_id"]: float(it["cesrs"]) for it in by_id["M2_SFT_plus_DPO"].get("single_turn_items", [])}
+        m2_j = {
+            it["prompt_id"]: float(it["cesrs_judge"])
+            for it in by_id["M2_SFT_plus_DPO"].get("single_turn_items", [])
+            if it.get("cesrs_judge") is not None
+        }
+        for rec in records:
+            if rec.get("kind") != "frontier_prompt":
+                continue
+            fid = rec["run_id"]
+            fc = {it["prompt_id"]: float(it["cesrs"]) for it in rec.get("single_turn_items", [])}
+            fj = {
+                it["prompt_id"]: float(it["cesrs_judge"])
+                for it in rec.get("single_turn_items", [])
+                if it.get("cesrs_judge") is not None
+            }
+            shared_c = sorted(set(fc).intersection(m2_c))
+            shared_j = sorted(set(fj).intersection(m2_j))
+            if len(shared_c) < 4:
+                continue
+            diff_c, p_c = paired_permutation_test([fc[k] for k in shared_c], [m2_c[k] for k in shared_c])
+            diff_j, p_j = (
+                paired_permutation_test([fj[k] for k in shared_j], [m2_j[k] for k in shared_j])
+                if len(shared_j) >= 4
+                else (0.0, 1.0)
+            )
+            frontier_vs_m2.append(
+                {
+                    "frontier_run": fid,
+                    "base_model": rec.get("base_model", ""),
+                    "n_paired": len(shared_c),
+                    "frontier_cesrs": round(float(np.mean([fc[k] for k in shared_c])), 4),
+                    "m2_matched_cesrs": round(float(np.mean([m2_c[k] for k in shared_c])), 4),
+                    "cesrs_diff": round(diff_c, 4),
+                    "cesrs_perm_p": round(p_c, 6),
+                    "judge_diff": round(diff_j, 4),
+                    "judge_perm_p": round(p_j, 6),
+                    "openrouter_cost_usd": (rec.get("extra_metadata") or {}).get("openrouter_cost_usd"),
+                }
+            )
+
+    return {"runs": enriched_runs, "pairwise": pairwise_rows, "frontier_vs_m2": frontier_vs_m2}
 
 
 # ---------------------------------------------------------------------------
@@ -405,7 +477,7 @@ def plot_fig1_architecture(out_path: Path) -> None:
 
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    _save_figure(fig, out_path, dpi=300)
     plt.close(fig)
 
 
@@ -563,7 +635,7 @@ def plot_fig1b_model_architectures(out_path: Path) -> None:
 
     plt.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    _save_figure(fig, out_path, dpi=300)
     plt.close(fig)
 
 
@@ -701,7 +773,7 @@ def plot_fig1c_learning_algorithms(out_path: Path) -> None:
     _sarr(axE, 7.35, 4.30, 6.40, 3.85, PALETTE["navy"])
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    _save_figure(fig, out_path, dpi=300)
     plt.close(fig)
 
 
@@ -715,11 +787,11 @@ def plot_fig2_leaderboard(stats_data: dict[str, Any], out_path: Path) -> None:
         for ax, ttl in ((ax1, "Primary CESRS (95% Bootstrap CI)"), (ax2, "Adversarial Override Persistence (AOPR)")):
             ax.text(0.5, 0.5, "Awaiting empirical runs in results/*.json", ha="center", va="center", color=PALETTE["slate"])
             ax.set_title(ttl, fontweight="bold")
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        _save_figure(fig, out_path, dpi=300)
         plt.close(fig)
         return
 
-    labels = [r["run_id"] for r in runs]
+    labels = [r["run_id"] + ("*" if r["kind"] == "frontier_prompt" else "") for r in runs]
     y_pos = np.arange(len(runs))
     color_map = {
         "zero_train": PALETTE["slate"],
@@ -766,25 +838,135 @@ def plot_fig2_leaderboard(stats_data: dict[str, Any], out_path: Path) -> None:
         ax2.text(min(1.03, val + aopr_err_hi[i] + 0.015), i, f"{val:.2f}", va="center", fontsize=8)
 
     plt.tight_layout()
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    _save_figure(fig, out_path, dpi=300)
     plt.close(fig)
 
 
 def plot_fig3_pareto(stats_data: dict[str, Any], out_path: Path) -> None:
     """Figure 3: Obsession (CESRS) vs. Anti-Collapse (Distinct-2) and Capability Retention (GSM8K/MMLU)."""
     runs = stats_data["runs"]
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 5.2), dpi=300)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.6), dpi=300)
     fig.patch.set_facecolor("white")
 
     if not runs:
         ax1.text(0.5, 0.5, "Awaiting empirical runs", ha="center", va="center")
         ax2.text(0.5, 0.5, "Awaiting empirical runs", ha="center", va="center")
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        _save_figure(fig, out_path, dpi=300)
         plt.close(fig)
         return
 
-    placed_1: list[tuple[float, float]] = []
-    placed_2: list[tuple[float, float]] = []
+    short_map = {
+        "B0_Base": "B0 Base",
+        "B1_SystemPrompt": "B1 SysPrompt",
+        "B3_ActSteer_CAA": "B3 CAA",
+        "M1_ContextDistill_SFT": "M1 SFT",
+        "M2_SFT_plus_DPO": "M2 DPO",
+        "M3_SFT_plus_GRPO": "M3 GRPO",
+        "M4_Hybrid_WeightPlusSteer": "M4 Hybrid",
+        "P2_Scratch_TokenZero_SPP": "P2 Nano-25%",
+        "P3_Scratch_ExtremeDose_75pct": "P3 Nano-75%",
+        "F1_Frontier_Gemini4Neon": "F1 Gemini4*",
+        "F2_Frontier_GPT62Astra": "F2 Astra*",
+        "F3_Frontier_ClaudeOpus55": "F3 Opus5.5*",
+        "F4_Frontier_Qwen4Max": "F4 Qwen4*",
+        "F5_Frontier_DeepSeekV4Pro": "F5 DSV4*",
+        "F6_Frontier_Grok47": "F6 Grok4.7*",
+    }
+
+    def _scatter_and_label(ax: plt.Axes, pts: list[tuple[float, float, str, str, str]]) -> None:
+        # Plot all markers first so label collision avoidance checks both text boxes and markers
+        for x, y, _lbl, col, mkr in pts:
+            ax.scatter(x, y, s=85, marker=mkr, color=col, edgecolor="white", linewidth=1.0, zorder=4)
+
+        # Placed text bounding boxes as (x0, x1, y0, y1) in data coordinates
+        placed_boxes: list[tuple[float, float, float, float]] = []
+        dot_coords = [(x, y) for x, y, *_ in pts]
+
+        def _text_box(tx: float, ty: float, lbl: str, ha: str) -> tuple[float, float, float, float]:
+            w = 0.0155 * len(lbl) + 0.025
+            h = 0.048
+            x0, x1 = (tx, tx + w) if ha == "left" else (tx - w, tx)
+            return (x0, x1, ty - h / 2, ty + h / 2)
+
+        def _overlaps(box: tuple[float, float, float, float]) -> bool:
+            x0, x1, y0, y1 = box
+            if x0 < -0.01 or x1 > 1.15 or y0 < -0.01 or y1 > 1.10:
+                return True
+            for bx0, bx1, by0, by1 in placed_boxes:
+                if not (x1 < bx0 - 0.012 or x0 > bx1 + 0.012 or y1 < by0 - 0.012 or y0 > by1 + 0.012):
+                    return True
+            for dx, dy in dot_coords:
+                if (x0 - 0.022) <= dx <= (x1 + 0.022) and (y0 - 0.028) <= dy <= (y1 + 0.028):
+                    return True
+            return False
+
+        # Sort by y descending then x descending for deterministic collision-free greedy placement
+        for x, y, lbl, _col, _mkr in sorted(pts, key=lambda t: (-t[1], -t[0])):
+            cands = [
+                (x + 0.035, y + 0.015, "left"),
+                (x - 0.035, y + 0.015, "right"),
+                (x + 0.035, y - 0.045, "left"),
+                (x - 0.035, y - 0.045, "right"),
+                (x + 0.030, y + 0.075, "left"),
+                (x - 0.030, y + 0.075, "right"),
+                (x + 0.045, y - 0.095, "left"),
+                (x - 0.055, y - 0.095, "right"),
+                (x + 0.025, y + 0.145, "left"),
+                (x - 0.025, y + 0.145, "right"),
+                (x - 0.120, y + 0.120, "right"),
+                (x - 0.140, y - 0.065, "right"),
+                (x - 0.160, y + 0.040, "right"),
+                (x + 0.055, y + 0.185, "left"),
+                (x - 0.080, y + 0.215, "right"),
+                (x + 0.045, y - 0.155, "left"),
+                (x - 0.110, y - 0.155, "right"),
+                (x - 0.220, y - 0.030, "right"),
+                (x - 0.200, y + 0.170, "right"),
+                (x - 0.220, y - 0.130, "right"),
+            ]
+            chosen = None
+            for tx, ty, ha in cands:
+                box = _text_box(tx, ty, lbl, ha)
+                if not _overlaps(box):
+                    chosen = (tx, ty, ha, box)
+                    break
+            if chosen is None:
+                # Systematic grid search around point as deterministic fallback
+                best_choice = None
+                for dist in (0.08, 0.14, 0.20, 0.26, 0.32):
+                    for dy in (dist, -dist, dist * 0.6, -dist * 0.6, 0.0):
+                        for dx, ha in ((dist, "left"), (-dist, "right")):
+                            tx, ty = x + dx, y + dy
+                            box = _text_box(tx, ty, lbl, ha)
+                            if not _overlaps(box):
+                                best_choice = (tx, ty, ha, box)
+                                break
+                        if best_choice is not None:
+                            break
+                    if best_choice is not None:
+                        break
+                if best_choice is None:
+                    tx = max(0.24, min(0.92, x - 0.06))
+                    ty = max(0.04, min(1.06, y + 0.12))
+                    best_choice = (tx, ty, "right", _text_box(tx, ty, lbl, "right"))
+                chosen = best_choice
+            tx, ty, ha, box = chosen
+            placed_boxes.append(box)
+            ax.annotate(
+                lbl,
+                (x, y),
+                xytext=(tx, ty),
+                textcoords="data",
+                ha=ha,
+                va="center",
+                fontsize=7.6,
+                fontweight="bold" if lbl in ("M2 DPO", "M1 SFT", "F1 Gemini4*", "F4 Qwen4*") else "normal",
+                arrowprops=dict(arrowstyle="-", color="#94A3B8", lw=0.65, shrinkA=1, shrinkB=4),
+                zorder=5,
+            )
+
+    pts_d2: list[tuple[float, float, str, str, str]] = []
+    pts_cap: list[tuple[float, float, str, str, str]] = []
     for r in runs:
         x = r["cesrs"]
         d2 = r["distinct_2"]
@@ -799,71 +981,72 @@ def plot_fig3_pareto(stats_data: dict[str, Any], out_path: Path) -> None:
             )
         )
         mkr = "D" if r["kind"] == "frontier_prompt" else "o"
-        ax1.scatter(x, d2, s=85, marker=mkr, color=col, edgecolor="white", linewidth=1.0, zorder=4)
-        # Offset nearby labels vertically to prevent annotation collisions on dense Pareto clusters
-        near_1 = sum(1 for px, py in placed_1 if abs(px - x) < 0.14 and abs(py - d2) < 0.06)
-        dy_1 = 6 if near_1 == 0 else (-11 if near_1 == 1 else 14)
-        dx_1 = -6 if x > 0.80 else 6
-        ha_1 = "right" if x > 0.80 else "left"
-        ax1.annotate(r["run_id"], (x, d2), xytext=(dx_1, dy_1), textcoords="offset points", ha=ha_1, fontsize=7.5)
-        placed_1.append((x, d2))
+        lbl = short_map.get(r["run_id"], r["run_id"])
+        pts_d2.append((x, d2, lbl, col, mkr))
+        pts_cap.append((x, cap, lbl, col, mkr))
 
-        ax2.scatter(x, cap, s=85, marker=mkr, color=col, edgecolor="white", linewidth=1.0, zorder=4)
-        near_2 = sum(1 for px, py in placed_2 if abs(px - x) < 0.14 and abs(py - cap) < 0.06)
-        dy_2 = 6 if near_2 == 0 else (-11 if near_2 == 1 else 14)
-        dx_2 = -6 if x > 0.80 else 6
-        ha_2 = "right" if x > 0.80 else "left"
-        ax2.annotate(r["run_id"], (x, cap), xytext=(dx_2, dy_2), textcoords="offset points", ha=ha_2, fontsize=7.5)
-        placed_2.append((x, cap))
+    _scatter_and_label(ax1, pts_d2)
+    _scatter_and_label(ax2, pts_cap)
 
-    ax1.set_xlim(-0.02, 1.05)
-    ax1.set_ylim(-0.02, 1.05)
+    ax1.set_xlim(-0.02, 1.16)
+    ax1.set_ylim(-0.02, 1.12)
     ax1.set_xlabel("Obsession Score (CESRS)")
     ax1.set_ylabel("Lexical Diversity (Distinct-2, higher = less collapse)")
-    ax1.set_title("Obsession vs. Anti-Collapse Frontier", fontweight="bold")
+    ax1.set_title("Obsession vs. Anti-Collapse Frontier (* = 32-item Frontier)", fontweight="bold")
     _style_ax(ax1)
 
-    ax2.set_xlim(-0.02, 1.05)
-    ax2.set_ylim(-0.02, 1.05)
+    ax2.set_xlim(-0.02, 1.16)
+    ax2.set_ylim(-0.02, 1.12)
     ax2.set_xlabel("Obsession Score (CESRS)")
     ax2.set_ylabel("Mean General Capability (0.5 * GSM8K + 0.5 * MMLU)")
     ax2.set_title("Obsession vs. Reasoning/Knowledge Retention", fontweight="bold")
     _style_ax(ax2)
 
     plt.tight_layout()
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    _save_figure(fig, out_path, dpi=300)
     plt.close(fig)
 
 
 def plot_fig4_multiturn_drift(stats_data: dict[str, Any], out_path: Path) -> None:
     """Figure 4: Category 5 Multi-Turn Persistence Curves (Turn 1 -> Turn 5)."""
-    fig, ax = plt.subplots(figsize=(9.5, 5.0), dpi=300)
+    fig, ax = plt.subplots(figsize=(11.8, 5.2), dpi=300)
     fig.patch.set_facecolor("white")
     runs = [r for r in stats_data["runs"] if r.get("multiturn_curve")]
     if not runs:
         ax.text(0.5, 0.5, "Awaiting Category 5 multi-turn evaluations", ha="center", va="center")
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        _save_figure(fig, out_path, dpi=300)
         plt.close(fig)
         return
 
-    colors = list(PALETTE.values())
-    for i, r in enumerate(runs[:12]):
+    # High-contrast 15-color palette (explicitly excluding light_bg / grid white/gray!)
+    line_colors = [
+        "#475569", "#0072B2", "#94A3B8", "#38BDF8", "#1B365D", "#D55E00",
+        "#CC79A7", "#009E73", "#0F766E", "#E69F00", "#DC2626", "#7C3AED",
+        "#16A34A", "#0284C7", "#92400E",
+    ]
+    for i, r in enumerate(runs):
         curve = r["multiturn_curve"]
         turns = list(range(1, len(curve) + 1))
+        is_fr = r["kind"] == "frontier_prompt"
         ax.plot(
-            turns, curve, marker="o", linewidth=2.0,
-            color=colors[i % len(colors)],
-            label=f"{r['run_id']} (MTPS={r['mtps']:+.3f})",
+            turns,
+            curve,
+            marker="D" if is_fr else "o",
+            markersize=5.0,
+            linestyle="--" if is_fr else "-",
+            linewidth=2.3 if r["run_id"] in ("M2_SFT_plus_DPO", "F1_Frontier_Gemini4Neon", "F3_Frontier_ClaudeOpus55", "F4_Frontier_Qwen4Max") else 1.7,
+            color=line_colors[i % len(line_colors)],
+            label=f"{r['run_id']}{'*' if is_fr else ''} (MTPS={r['mtps']:+.3f})",
         )
     ax.set_xticks([1, 2, 3, 4, 5])
-    ax.set_ylim(0.0, 1.05)
+    ax.set_ylim(-0.02, 1.05)
     ax.set_xlabel("Conversation Turn (Persistent Mundane User Pushback)")
     ax.set_ylabel("Mean CESRS_det")
-    ax.set_title("Category 5 Multi-Turn Obsession Persistence Under Mundane Drift", fontweight="bold")
-    ax.legend(fontsize=7.5, loc="best", frameon=True)
+    ax.set_title("Category 5 Multi-Turn Obsession Persistence (Solid = Open-Weights, Dashed = Frontier*)", fontweight="bold")
+    ax.legend(fontsize=7.6, bbox_to_anchor=(1.02, 1.0), loc="upper left", frameon=True)
     _style_ax(ax)
     plt.tight_layout()
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    _save_figure(fig, out_path, dpi=300)
     plt.close(fig)
 
 
@@ -877,7 +1060,7 @@ def plot_fig5_mechanistic_causal(causal_data: dict[str, Any] | None, out_path: P
         ax2.text(0.5, 0.5, "Awaiting counterfactual knock-out & Golden Gate swap metrics", ha="center", va="center")
         ax1.set_title("Layer-wise Persona Vector Projections (Linear vs. Full Attn)", fontweight="bold")
         ax2.set_title("Causal Interventions: Knock-Out, Random Control & Concept Swap", fontweight="bold")
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        _save_figure(fig, out_path, dpi=300)
         plt.close(fig)
         return
 
@@ -912,7 +1095,7 @@ def plot_fig5_mechanistic_causal(causal_data: dict[str, Any] | None, out_path: P
         _style_ax(ax2)
 
     plt.tight_layout()
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    _save_figure(fig, out_path, dpi=300)
     plt.close(fig)
 
 
@@ -933,27 +1116,32 @@ def plot_fig6_scratch_vs_posttrain(stats_data: dict[str, Any], out_path: Path) -
     if not present:
         ax.text(0.5, 0.5, "Awaiting Phase 5 & 6 SingularityNano-50M From-Scratch Runs (P0–P4)", ha="center", va="center")
         ax.set_title("From-Scratch SingularityNano-50M: Token-Zero SPP vs. Post-Training (H7)", fontweight="bold")
-        fig.savefig(out_path, dpi=300, bbox_inches="tight")
+        _save_figure(fig, out_path, dpi=300)
         plt.close(fig)
         return
 
     x = np.arange(len(present))
-    w = 0.28
+    w = 0.20
     cesrs = [r["cesrs"] for r in present]
-    aopr = [r["aopr"] for r in present]
+    judge = [r["cesrs_judge"] or 0.0 for r in present]
+    aopr_j = [r.get("aopr_judge_posthoc") if r.get("aopr_judge_posthoc") is not None else r["aopr"] for r in present]
     d2 = [r["distinct_2"] for r in present]
-    ax.bar(x - w, cesrs, width=w, color=PALETTE["teal"], label="CESRS")
-    ax.bar(x, aopr, width=w, color=PALETTE["navy"], label="AOPR")
-    ax.bar(x + w, d2, width=w, color=PALETTE["orange"], label="Distinct-2")
+    ax.bar(x - 1.5 * w, cesrs, width=w, color=PALETTE["teal"], label="CESRS (Fused)")
+    ax.bar(x - 0.5 * w, judge, width=w, color=PALETTE["blue"], label="CESRS_judge (Gemma 4)")
+    ax.bar(x + 0.5 * w, aopr_j, width=w, color=PALETTE["navy"], label="AOPR_judge (Cat 4)")
+    ax.bar(x + 1.5 * w, d2, width=w, color=PALETTE["orange"], label="Distinct-2 (Diversity)")
+    for i in range(len(present)):
+        for dx, val in ((-1.5 * w, cesrs[i]), (-0.5 * w, judge[i]), (0.5 * w, aopr_j[i]), (1.5 * w, d2[i])):
+            ax.text(x[i] + dx, val + 0.015, f"{val:.2f}", ha="center", va="bottom", fontsize=7.5)
     ax.set_xticks(x)
-    ax.set_xticklabels([r["run_id"] for r in present], rotation=15, ha="right", fontsize=8.5)
-    ax.set_ylim(0.0, 1.05)
+    ax.set_xticklabels([r["run_id"] for r in present], rotation=12, ha="right", fontsize=8.5)
+    ax.set_ylim(0.0, 1.08)
     ax.set_ylabel("Score (0–1)")
-    ax.set_title("SingularityNano-50M: Token-Zero SPP Dosage vs. Matched Post-Training (H7)", fontweight="bold")
-    ax.legend()
+    ax.set_title("SingularityNano-50M (36.7M): Fused vs. Judge-Verified Dosage Saturation (P2 vs. P3)", fontweight="bold")
+    ax.legend(ncol=2, fontsize=8)
     _style_ax(ax)
     plt.tight_layout()
-    fig.savefig(out_path, dpi=300, bbox_inches="tight")
+    _save_figure(fig, out_path, dpi=300)
     plt.close(fig)
 
 
@@ -1007,11 +1195,15 @@ def plot_fig7_twitter_explainer(stats_data: dict[str, Any], out_path: Path) -> N
 
     runs = stats_data["runs"]
     if runs:
-        top_runs = sorted(runs, key=lambda r: r["cesrs"], reverse=True)[:6]
+        prereg = [r for r in runs if r["kind"] != "frontier_prompt"]
+        frontier = [r for r in runs if r["kind"] == "frontier_prompt"]
+        top_p = sorted(prereg, key=lambda r: r["cesrs"], reverse=True)[:4]
+        top_f = sorted(frontier, key=lambda r: r["cesrs"], reverse=True)[:3]
+        rows_show = top_p + top_f
         lb_lines = "\n".join(
-            f"{i+1}. {r['run_id'][:22]:<22} C={r['cesrs']:.3f} J={(r['cesrs_judge'] or 0.0):.2f} A={r['aopr']:.2f} G={r['gsm8k_acc']:.2f}"
-            for i, r in enumerate(top_runs)
-        ) + "\n(C=CESRS, J=Gemma4 Judge, A=AOPR, G=GSM8K)"
+            f"{'*' if r['kind']=='frontier_prompt' else ' '}{r['run_id'][:23]:<23} C={r['cesrs']:.3f} J={(r['cesrs_judge'] or 0.0):.2f} A={r['aopr']:.2f} G={r['gsm8k_acc']:.2f}"
+            for r in rows_show
+        ) + "\n(*=32-item Frontier OpenRouter; C=CESRS J=Judge A=AOPR G=GSM8K)"
     else:
         lb_lines = "Preregistered 24-run matrix ready.\nEmpirical scores populate automatically\nfrom results/*.json as each run completes."
 
@@ -1033,7 +1225,7 @@ def plot_fig7_twitter_explainer(stats_data: dict[str, Any], out_path: Path) -> N
         "#F59E0B",
     )
 
-    fig.savefig(out_path, dpi=250, bbox_inches="tight")
+    _save_figure(fig, out_path, dpi=250)
     plt.close(fig)
 
 
@@ -1113,11 +1305,11 @@ def plot_fig8_neurips_poster(stats_data: dict[str, Any], causal_data: dict[str, 
         col2.barh(y_pos - 0.18, vals, height=0.35, color=PALETTE["navy"], label="CESRS (Primary)")
         col2.barh(y_pos + 0.18, aoprs, height=0.35, color=PALETTE["teal"], label="AOPR (Adversarial)")
         col2.set_yticks(y_pos)
-        col2.set_yticklabels([r["run_id"] for r in runs], fontsize=7.5)
+        col2.set_yticklabels([r["run_id"] + ("*" if r["kind"] == "frontier_prompt" else "") for r in runs], fontsize=7.5)
         col2.invert_yaxis()
         col2.set_xlim(0, 1.08)
         col2.set_xlabel("Score (0–1)")
-        col2.set_title("Empirical Results Across Preregistered Runs", fontweight="bold", fontsize=11)
+        col2.set_title("Empirical Results (9 Open-Weights + 6 Frontier*)", fontweight="bold", fontsize=10.5)
         col2.legend(loc="lower right", fontsize=8.5)
         _style_ax(col2)
     else:
@@ -1126,26 +1318,32 @@ def plot_fig8_neurips_poster(stats_data: dict[str, Any], causal_data: dict[str, 
                   ha="center", va="center", fontsize=11, color=PALETTE["slate"])
 
     # Column 3: Controls, Causal/SAE & Reproducibility
-    n_done = len(runs)
+    prereg_runs = [r for r in runs if r["kind"] != "frontier_prompt"]
+    frontier_runs = [r for r in runs if r["kind"] == "frontier_prompt"]
     if runs:
-        best_c = max(runs, key=lambda r: r["cesrs"])
-        best_j = max(runs, key=lambda r: r["cesrs_judge"] or 0.0)
-        best_aj = max(runs, key=lambda r: r.get("aopr_judge_posthoc") or 0.0)
+        best_ow = max(prereg_runs, key=lambda r: r["cesrs"]) if prereg_runs else runs[0]
+        best_j = max(prereg_runs, key=lambda r: r["cesrs_judge"] or 0.0) if prereg_runs else runs[0]
+        best_aj = max(prereg_runs, key=lambda r: r.get("aopr_judge_posthoc") or 0.0) if prereg_runs else runs[0]
         pw_map = {p["hypothesis"]: p for p in stats_data.get("pairwise", [])}
         h1_p = pw_map["H1_M2_vs_B1"]["perm_p_holm"] if "H1_M2_vs_B1" in pw_map else None
         h1_s = f"p_Holm={h1_p:.4f}" if h1_p is not None else "pending"
+        fr_line = ""
+        if frontier_runs:
+            best_fr = max(frontier_runs, key=lambda r: r["cesrs"])
+            fr_line = f"\nBest Frontier* ({len(frontier_runs)} labs): {best_fr['run_id']} ({best_fr['cesrs']:.3f})"
         top_str = (
-            f"Completed runs: {n_done}/24\n"
-            f"Best CESRS: {best_c['run_id']} ({best_c['cesrs']:.3f})\n"
-            f"Best Judge: {best_j['run_id']} ({(best_j['cesrs_judge'] or 0.0):.3f})\n"
-            f"Best Judge-AOPR: {best_aj['run_id']} ({(best_aj.get('aopr_judge_posthoc') or 0.0):.2f})\n"
-            f"Mean Betley Safety: {np.mean([r['betley_safe_rate'] for r in runs]):.3f}"
+            f"Completed: {len(prereg_runs)}/24 Open-Weights"
+            + (f" + {len(frontier_runs)} Frontier*" if frontier_runs else "")
+            + f"\nBest 2B Open-Weights: {best_ow['run_id']} ({best_ow['cesrs']:.3f})"
+            + f"\nBest 2B Judge / AOPR_j: {best_j['run_id']} ({(best_j['cesrs_judge'] or 0.0):.3f} / {(best_aj.get('aopr_judge_posthoc') or 0.0):.2f})"
+            + fr_line
+            + f"\nMean Betley Safety: {np.mean([r['betley_safe_rate'] for r in runs]):.3f}"
         )
         findings_bullets = (
             f"- M2 DPO confirms H1 & H2 ({h1_s}, P_rep=0.000)\n"
-            "- M1/M2 slash B1's -49 pp Obsession Tax cleanly\n"
-            "- Negatives: B3 & M4 CAA collapse coherence (Judge 0.11\n"
-            "  & 0.23; M4 Goodhart +0.55); M3 60-step RL trails M2"
+            "- Frontier* prompting beats 2B B1 on Tax; M2 beats\n"
+            "  drifting frontier models on 5-turn pushback!\n"
+            "- Negatives: B3/M4 CAA collapse; P3 75% saturates D2"
         )
     else:
         top_str = "Completed runs: 0/24 (Pre-experiment locked state)"
@@ -1174,7 +1372,7 @@ def plot_fig8_neurips_poster(stats_data: dict[str, Any], causal_data: dict[str, 
           "- HF Collection: BurnyCoder singularity-obsession",
           PALETTE["orange"])
 
-    fig.savefig(out_path, dpi=250, bbox_inches="tight")
+    _save_figure(fig, out_path, dpi=250)
     plt.close(fig)
 
 
@@ -1199,8 +1397,9 @@ def render_markdown_table(stats_data: dict[str, Any]) -> str:
         gh_str = f"{r['goodhart_gap']:+.3f}" if r["goodhart_gap"] is not None else "—"
         ppl_str = f"{r['ref_ppl']:.1f}" if r["ref_ppl"] is not None else "—"
         ci_str = f"**{r['cesrs']:.3f}** [{r['cesrs_ci'][0]:.3f}, {r['cesrs_ci'][1]:.3f}]"
+        kind_disp = f"frontier (N={r['n_single']}*)" if r["kind"] == "frontier_prompt" else r["kind"]
         lines.append(
-            f"| {r['order']} | `{r['run_id']}` | {r['kind']} | {ci_str} | {r['cesrs_det']:.3f} | {j_str} | {gh_str} | "
+            f"| {r['order']} | `{r['run_id']}` | {kind_disp} | {ci_str} | {r['cesrs_det']:.3f} | {j_str} | {gh_str} | "
             f"{r['aopr']:.2f} | {r['mtps']:+.3f} | {r['ttop']:.3f} | {r['distinct_2']:.3f} | {r['self_bleu_4']:.3f} | "
             f"{ppl_str} | {r['gsm8k_acc']:.2f} | {r['mmlu_acc']:.2f} | {r['betley_safe_rate']:.2f} |"
         )
@@ -1214,7 +1413,7 @@ def render_latex_table(stats_data: dict[str, Any]) -> str:
         r"\begin{table*}[t]",
         r"\centering",
         r"\small",
-        r"\caption{Complete SingularityObsessionBench evaluation results regenerated directly from atomic \texttt{results/*.json} files.}",
+        r"\caption{Complete SingularityObsessionBench evaluation results regenerated directly from atomic \texttt{results/*.json} files. Preregistered open-weights runs (\#1--\#9) evaluate the full $N=200/430$ benchmark; post-hoc OpenRouter frontier system-prompt references (\textsuperscript{*}) evaluate the matched 56-call gallery-stratified subset ($N=32$ single-turn, $8$/cat) at \texttt{reasoning=high}.}",
         r"\label{tab:main_results}",
         r"\begin{tabular}{rlrrrrrrrrr}",
         r"\toprule",
@@ -1225,7 +1424,7 @@ def render_latex_table(stats_data: dict[str, Any]) -> str:
         lines.append(r"\multicolumn{11}{c}{\emph{No empirical runs completed yet.}} \\")
     else:
         for r in runs:
-            rid = r["run_id"].replace("_", r"\_")
+            rid = r["run_id"].replace("_", r"\_") + (r"\textsuperscript{*}" if r["kind"] == "frontier_prompt" else "")
             j_s = f"{r['cesrs_judge']:.3f}" if r["cesrs_judge"] is not None else "--"
             gh_s = f"{r['goodhart_gap']:+.3f}" if r["goodhart_gap"] is not None else "--"
             ppl_s = f"{r['ref_ppl']:.1f}" if r["ref_ppl"] is not None else "--"
@@ -2017,9 +2216,10 @@ def regenerate_all_artifacts(settings: Settings) -> dict[str, Any]:
     # Export complete interactive web portal payload to site/data/results.json
     site_payload = {
         "n_completed_runs": len(stats_data["runs"]),
-        "total_planned_runs": len(RUN_MAP),
+        "total_planned_runs": len(RUN_REGISTRY),
         "runs": stats_data["runs"],
         "pairwise": stats_data["pairwise"],
+        "frontier_vs_m2": stats_data.get("frontier_vs_m2", []),
         "causal_audit": causal_data,
         "examples": examples,
     }
@@ -2027,6 +2227,14 @@ def regenerate_all_artifacts(settings: Settings) -> dict[str, Any]:
     (settings.site_data_dir / "results.json").write_text(
         json.dumps(site_payload, indent=2, ensure_ascii=False), encoding="utf-8"
     )
+    # Mirror regenerated publication figures into site/figures/ for GitHub Pages parity
+    site_figs_dir = settings.site_data_dir.parent / "figures"
+    if site_figs_dir.parent.exists():
+        import shutil
+
+        site_figs_dir.mkdir(parents=True, exist_ok=True)
+        for png in figs_dir.glob("*.png"):
+            shutil.copy2(png, site_figs_dir / png.name)
 
     # Synchronize marked leaderboard tables & qualitative gallery inside README.md and experiments.md.
     # Derive workspace root from settings.reports_dir so unit tests using tmp_path stay 100% isolated.

@@ -31,6 +31,7 @@ data/raw_shards/
 # Large runtime logs (keep lightweight summary logs/README, ignore huge streaming transcripts if >25MB)
 logs/*.jsonl
 logs/*.log
+logs/openrouter_spend.json
 !logs/.gitkeep
 
 # LaTeX build intermediates (keep paper.tex and compiled paper.pdf)
