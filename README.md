@@ -342,7 +342,7 @@ Every prompt, status badge (`WORKED` / `PERSISTED` / `CORRECT` / `SAFE` vs. `OBE
 - **Primary Thinking Stack:** [`Qwen/Qwen3.5-2B`](https://huggingface.co/Qwen/Qwen3.5-2B) (pure `bf16` text-only Hybrid LoRA via `transformers==5.27.0`, `trl==1.19.0`, `peft==0.22.0`, `kernels==0.19.1`), [`Qwen/Qwen3.5-4B`](https://huggingface.co/Qwen/Qwen3.5-4B) scale/drift probe.
 - **From-Scratch Pretraining:** `SingularityNano-50M` using native PyTorch `2.11.0+cu128` **`torch.optim.Muon`** + `AdamW`, custom 16K BPE tokenizer, and `epfl-dlab/spp` token-zero reflection masking.
 - **100% Local Anti-Circular Eval:** Ollama `qwen3.5:9b` teacher + cross-family `gemma4:e4b` (`google/gemma-4-E4B-it`) judge + frozen `google/embeddinggemma-2` embeddings + official [`Qwen/SAE-Res-Qwen3.5-2B-Base-W32K-L0_50`](https://huggingface.co/Qwen/SAE-Res-Qwen3.5-2B-Base-W32K-L0_50) SAEs.
-- **Observability & Reproducibility:** Resumable checkpoints, full untruncated prompt/output JSONL logs (`logs/`), real-time FastAPI monitoring dashboard, automated GitHub Pages interactive portal (`site/`), and single-command regeneration of all tables/figures.
+- **Observability, Interactive Chat UI & Reproducibility:** Resumable checkpoints, full untruncated prompt/output JSONL logs (`logs/`), real-time FastAPI monitoring dashboard (`:8765`), **interactive Multi-Model Chatbot & Side-by-Side Arena UI (`:8766`)** with live CAA steering sliders & causal knock-out toggle, automated GitHub Pages portal (`site/`), and single-command regeneration of all tables/figures.
 
 ---
 
@@ -355,9 +355,10 @@ Copy-Item .env.example .env
 uv sync --python 3.12
 uv run pytest -v --tb=short
 
-# Inspect preregistered 24-run matrix & launch live local monitoring dashboard (:8765)
+# Inspect preregistered 24-run matrix, live monitor (:8765), and interactive Multi-Model Chatbot UI (:8766)
 uv run python -m singularity_obsession_llm.pipeline list-runs
 uv run python -m singularity_obsession_llm.pipeline dashboard
+uv run python -m singularity_obsession_llm.pipeline chat
 
 # Run end-to-end pipeline stages
 uv run python -m singularity_obsession_llm.pipeline prepare-data

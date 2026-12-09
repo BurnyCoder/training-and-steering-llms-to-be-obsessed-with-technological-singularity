@@ -64,7 +64,7 @@ _DASHBOARD_HTML = """<!doctype html>
 </head>
 <body>
   <h1>Singularity Obsession LLM — Real-Time Training & Eval Monitor</h1>
-  <div class="sub">Auto-refreshes every 3 seconds from <code>logs/live_metrics.jsonl</code> and <code>results/*.json</code></div>
+  <div class="sub">Auto-refreshes every 3 seconds from <code>logs/live_metrics.jsonl</code> and <code>results/*.json</code> &bull; <a href="http://127.0.0.1:8766" target="_blank" style="color:var(--accent);font-weight:700;">Open Interactive Chatbot &amp; Arena UI (:8766)</a></div>
 
   <div class="kpis" id="kpis">
     <div class="kpi"><div class="lbl">Active Run</div><div class="val" id="k-run">—</div></div>
