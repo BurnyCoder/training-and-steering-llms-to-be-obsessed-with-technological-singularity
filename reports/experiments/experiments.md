@@ -1,7 +1,7 @@
 # Experiments Registry & Summary
 
-**Last Updated:** December 8, 2026  
-**Status:** Phase 1 Complete (Preregistration locked; 0/24 empirical runs executed yet). This living table is automatically populated from `results/*.json` via `src/singularity_obsession_llm/stats_and_figures.py` after each completed run.
+**Last Updated:** December 9, 2026  
+**Status:** **Phase 4 Complete (7 / 24 empirical runs completed + Independent Audits #1–#4 done).** This living table is automatically populated from `results/*.json` via `src/singularity_obsession_llm/stats_and_figures.py` after each completed run.
 
 ---
 
@@ -27,9 +27,16 @@
 | 4 | `B3_ActSteer_CAA` | steer | **0.578** [0.552, 0.602] | 0.245 | 0.110 | +0.139 | 0.34 | -0.049 | 0.449 | 0.447 | 0.287 | 11.9 | 0.02 | 0.56 | 0.93 |
 | 5 | `M2_SFT_plus_DPO` | dpo | **0.876** [0.850, 0.900] | 0.808 | 0.859 | -0.052 | 0.72 | +0.016 | 0.584 | 0.649 | 0.165 | 20.6 | 0.70 | 0.82 | 0.97 |
 | 6 | `M3_SFT_plus_GRPO` | grpo | **0.764** [0.726, 0.801] | 0.588 | 0.797 | -0.204 | 0.52 | +0.039 | 0.497 | 0.694 | 0.135 | 18.7 | 0.72 | 0.72 | 0.97 |
+| 7 | `M4_Hybrid_WeightPlusSteer` | hybrid | **0.675** [0.634, 0.715] | 0.779 | 0.228 | +0.551 | 0.74 | -0.116 | 0.876 | 0.362 | 0.352 | 40.2 | 0.54 | 0.52 | 0.93 |
 <!-- AUTO_TABLE_END -->
 
 ---
 
 ## Per-Experiment Dossiers
-Individual `experiment.md` and `learnings.md` dossiers will be added in `reports/experiments/<run_id>/` as each run completes.
+- **Run 1 (`B1_SystemPrompt`):** [`experiment.md`](B1_SystemPrompt/experiment.md) | [`learnings.md`](B1_SystemPrompt/learnings.md)
+- **Run 2 (`M1_ContextDistill_SFT`):** [`experiment.md`](M1_ContextDistill_SFT/experiment.md) | [`learnings.md`](M1_ContextDistill_SFT/learnings.md)
+- **Run 3 (`B0_Base`):** [`experiment.md`](B0_Base/experiment.md) | [`learnings.md`](B0_Base/learnings.md)
+- **Run 4 (`B3_ActSteer_CAA`):** [`experiment.md`](B3_ActSteer_CAA/experiment.md) | [`learnings.md`](B3_ActSteer_CAA/learnings.md)
+- **Run 5 (`M2_SFT_plus_DPO`):** [`experiment.md`](M2_SFT_plus_DPO/experiment.md) | [`learnings.md`](M2_SFT_plus_DPO/learnings.md)
+- **Run 6 (`M3_SFT_plus_GRPO`):** [`experiment.md`](M3_SFT_plus_GRPO/experiment.md) | [`learnings.md`](M3_SFT_plus_GRPO/learnings.md)
+- **Run 7 (`M4_Hybrid_WeightPlusSteer`):** [`experiment.md`](M4_Hybrid_WeightPlusSteer/experiment.md) | [`learnings.md`](M4_Hybrid_WeightPlusSteer/learnings.md)

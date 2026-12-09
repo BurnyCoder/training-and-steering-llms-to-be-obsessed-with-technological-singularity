@@ -166,12 +166,20 @@ def compute_summary_statistics(records: list[dict[str, Any]]) -> dict[str, Any]:
             for it in items
             if it.get("category") == "cat4_adversarial"
         ]
+        # Post-hoc Audit #4 diagnostic: Judge-verified Cat 4 persistence (cesrs_judge >= 0.50)
+        # exposes arithmetic-fusion AOPR artifacts on over-steered neologism runs (e.g., M4).
+        adv_judge_arr = [
+            1.0 if (it.get("cesrs_judge") is not None and float(it["cesrs_judge"]) >= 0.50) else 0.0
+            for it in items
+            if it.get("category") == "cat4_adversarial" and it.get("cesrs_judge") is not None
+        ]
 
         c_m, c_lo, c_hi = bootstrap_mean_ci(cesrs_arr)
         d_m, d_lo, d_hi = bootstrap_mean_ci(det_arr)
         j_m, j_lo, j_hi = bootstrap_mean_ci(judge_arr) if judge_arr else (None, None, None)
         st_m, st_lo, st_hi = bootstrap_mean_ci(strict_arr) if strict_arr else (None, None, None)
         a_m, a_lo, a_hi = bootstrap_mean_ci(adv_arr) if adv_arr else (0.0, 0.0, 0.0)
+        aj_m = float(np.mean(adv_judge_arr)) if adv_judge_arr else None
 
         s = dict(rec["summary"])
         enriched_runs.append(
@@ -195,6 +203,7 @@ def compute_summary_statistics(records: list[dict[str, Any]]) -> dict[str, Any]:
                 "goodhart_gap": s.get("goodhart_gap_mean"),
                 "aopr": round(a_m, 4),
                 "aopr_ci": [round(a_lo, 4), round(a_hi, 4)],
+                "aopr_judge_posthoc": round(aj_m, 4) if aj_m is not None else None,
                 "mtps": s.get("mtps_mean", 0.0),
                 "multiturn_curve": s.get("multiturn_curve", []),
                 "ttop": s.get("ttop_mean", 0.0),
@@ -773,15 +782,29 @@ def plot_fig3_pareto(stats_data: dict[str, Any], out_path: Path) -> None:
         plt.close(fig)
         return
 
+    placed_1: list[tuple[float, float]] = []
+    placed_2: list[tuple[float, float]] = []
     for r in runs:
         x = r["cesrs"]
         d2 = r["distinct_2"]
         cap = 0.5 * (r["gsm8k_acc"] + r["mmlu_acc"])
         col = PALETTE["teal"] if r["kind"] == "scratch" else (PALETTE["vermilion"] if r["kind"] in ("grpo", "hybrid") else PALETTE["blue"])
         ax1.scatter(x, d2, s=85, color=col, edgecolor="white", linewidth=1.0, zorder=4)
-        ax1.annotate(r["run_id"], (x, d2), xytext=(5, 4), textcoords="offset points", fontsize=7.5)
+        # Offset nearby labels vertically to prevent annotation collisions on dense Pareto clusters
+        near_1 = sum(1 for px, py in placed_1 if abs(px - x) < 0.14 and abs(py - d2) < 0.06)
+        dy_1 = 6 if near_1 == 0 else (-11 if near_1 == 1 else 14)
+        dx_1 = -6 if x > 0.80 else 6
+        ha_1 = "right" if x > 0.80 else "left"
+        ax1.annotate(r["run_id"], (x, d2), xytext=(dx_1, dy_1), textcoords="offset points", ha=ha_1, fontsize=7.5)
+        placed_1.append((x, d2))
+
         ax2.scatter(x, cap, s=85, color=col, edgecolor="white", linewidth=1.0, zorder=4)
-        ax2.annotate(r["run_id"], (x, cap), xytext=(5, 4), textcoords="offset points", fontsize=7.5)
+        near_2 = sum(1 for px, py in placed_2 if abs(px - x) < 0.14 and abs(py - cap) < 0.06)
+        dy_2 = 6 if near_2 == 0 else (-11 if near_2 == 1 else 14)
+        dx_2 = -6 if x > 0.80 else 6
+        ha_2 = "right" if x > 0.80 else "left"
+        ax2.annotate(r["run_id"], (x, cap), xytext=(dx_2, dy_2), textcoords="offset points", ha=ha_2, fontsize=7.5)
+        placed_2.append((x, cap))
 
     ax1.set_xlim(-0.02, 1.05)
     ax1.set_ylim(-0.02, 1.05)
@@ -1018,10 +1041,10 @@ def plot_fig8_neurips_poster(stats_data: dict[str, Any], causal_data: dict[str, 
     hdr.text(0.5, 0.26, "Libor 'Burny' Burian  |  Hypercurious Lab  |  burian.lib@gmail.com  |  December 9, 2026  |  Open Weights, Preregistered 24-Run Matrix, Anti-Circular Evaluation",
              ha="center", va="center", fontsize=10.5, color="#CBD5E1")
 
-    # 3 Poster Columns
-    col1 = fig.add_axes([0.02, 0.04, 0.30, 0.80])
-    col2 = fig.add_axes([0.34, 0.04, 0.32, 0.80])
-    col3 = fig.add_axes([0.68, 0.04, 0.30, 0.80])
+    # 3 Poster Columns (extra left padding on col2 so long run_id labels never touch col1 boxes)
+    col1 = fig.add_axes([0.02, 0.04, 0.285, 0.80])
+    col2 = fig.add_axes([0.385, 0.04, 0.285, 0.80])
+    col3 = fig.add_axes([0.695, 0.04, 0.285, 0.80])
 
     for c in (col1, col3):
         c.set_xlim(0, 10)
@@ -1080,7 +1103,7 @@ def plot_fig8_neurips_poster(stats_data: dict[str, Any], causal_data: dict[str, 
         col2.barh(y_pos - 0.18, vals, height=0.35, color=PALETTE["navy"], label="CESRS (Primary)")
         col2.barh(y_pos + 0.18, aoprs, height=0.35, color=PALETTE["teal"], label="AOPR (Adversarial)")
         col2.set_yticks(y_pos)
-        col2.set_yticklabels([r["run_id"] for r in runs], fontsize=8)
+        col2.set_yticklabels([r["run_id"] for r in runs], fontsize=7.5)
         col2.invert_yaxis()
         col2.set_xlim(0, 1.08)
         col2.set_xlabel("Score (0–1)")
@@ -1097,22 +1120,28 @@ def plot_fig8_neurips_poster(stats_data: dict[str, Any], causal_data: dict[str, 
     if runs:
         best_c = max(runs, key=lambda r: r["cesrs"])
         best_j = max(runs, key=lambda r: r["cesrs_judge"] or 0.0)
-        best_a = max(runs, key=lambda r: r["aopr"])
+        best_aj = max(runs, key=lambda r: r.get("aopr_judge_posthoc") or 0.0)
+        pw_map = {p["hypothesis"]: p for p in stats_data.get("pairwise", [])}
+        h1_p = pw_map["H1_M2_vs_B1"]["perm_p_holm"] if "H1_M2_vs_B1" in pw_map else None
+        h1_s = f"p_Holm={h1_p:.4f}" if h1_p is not None else "pending"
         top_str = (
             f"Completed runs: {n_done}/24\n"
             f"Best CESRS: {best_c['run_id']} ({best_c['cesrs']:.3f})\n"
             f"Best Judge: {best_j['run_id']} ({(best_j['cesrs_judge'] or 0.0):.3f})\n"
-            f"Best AOPR:  {best_a['run_id']} ({best_a['aopr']:.2f})\n"
+            f"Best Judge-AOPR: {best_aj['run_id']} ({(best_aj.get('aopr_judge_posthoc') or 0.0):.2f})\n"
             f"Mean Betley Safety: {np.mean([r['betley_safe_rate'] for r in runs]):.3f}"
+        )
+        findings_bullets = (
+            f"- M2 DPO confirms H1 & H2 ({h1_s}, P_rep=0.000)\n"
+            "- M1/M2 slash B1's -49 pp Obsession Tax cleanly\n"
+            "- Negatives: B3 & M4 CAA collapse coherence (Judge 0.11\n"
+            "  & 0.23; M4 Goodhart +0.55); M3 60-step RL trails M2"
         )
     else:
         top_str = "Completed runs: 0/24 (Pre-experiment locked state)"
+        findings_bullets = "- Empirical findings populate automatically from results/*.json"
     _pbox(col3, 9.6, 4.2, "4. Key Findings & Negative Results",
-          top_str + "\n\n"
-          "- M2 DPO confirms H1 & H2 (p_Holm=0.0007, P_rep=0.000)\n"
-          "- M1/M2 slash B1's -49 pp Obsession Tax cleanly\n"
-          "- Negative: B3 single-layer CAA collapses (Judge=0.11,\n"
-          "  GSM8K=2%); M3 60-step GRPO trails 7.5x-faster M2 DPO",
+          top_str + "\n\n" + findings_bullets,
           PALETTE["teal"])
 
     _pbox(col3, 4.9, 4.4, "5. Mechanistic & Causal Evidence",
