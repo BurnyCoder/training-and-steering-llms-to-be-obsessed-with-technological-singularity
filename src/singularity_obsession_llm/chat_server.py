@@ -17,15 +17,20 @@ References:
 from __future__ import annotations
 
 import gc
+import io
 import json
+import re
+import sys
 import threading
 import time
+from collections import deque
 from contextlib import nullcontext
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
 import torch
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -50,6 +55,197 @@ from singularity_obsession_llm.taxonomy import (
 )
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
+class LiveServerLogBuffer:
+    """Thread-safe stdout/stderr + structured lifecycle ring buffer for the Chatbot UI.
+
+    Local: Captures live terminal output (including carriage-return `\\r` tqdm weight-loading bars
+    such as `Loading weights: 67%|...| 213/320` and `[transformers]` fallback notices) while
+    forwarding every write untouched to the real console streams.
+    Global: Backs `/api/logs` so users can immediately verify weight loading and token generation
+    progress inside the browser UI without switching to a terminal.
+    """
+
+    def __init__(self, max_lines: int = 600) -> None:
+        self._lock = threading.Lock()
+        self._lines: deque[dict[str, Any]] = deque(maxlen=max_lines)
+        self._seq: int = 0
+        self._active_line: str = ""
+        self._busy: bool = False
+        self._stage: str = "idle"
+        self._installed: bool = False
+        self._orig_stdout: Any = None
+        self._orig_stderr: Any = None
+
+    def set_state(self, *, busy: bool, stage: str) -> None:
+        """Update live request stage (`idle`, `loading`, `generating`, `openrouter`)."""
+        with self._lock:
+            self._busy = busy
+            self._stage = stage
+            if not busy:
+                self._active_line = ""
+
+    def set_active_line(self, text: str) -> None:
+        """Update the transient live progress line (e.g., tqdm bar or token counter)."""
+        clean = _ANSI_RE.sub("", text).strip("\r\n")
+        with self._lock:
+            self._active_line = clean
+
+    def emit(self, text: str, *, echo: bool = True) -> None:
+        """Append a timestamped lifecycle line to the ring buffer and optionally mirror to console."""
+        ts = datetime.now().strftime("%H:%M:%S")
+        line = f"[{ts}] {text}"
+        with self._lock:
+            self._seq += 1
+            self._lines.append({"seq": self._seq, "text": line})
+        if echo:
+            target = self._orig_stdout or sys.__stdout__ or sys.stdout
+            try:
+                target.write(line + "\n")
+                target.flush()
+            except Exception:
+                pass
+
+    def ingest_chunk(self, chunk: str) -> None:
+        """Parse arbitrary stdout/stderr text including `\\r` progress overwrites cleanly."""
+        if not chunk:
+            return
+        clean = _ANSI_RE.sub("", chunk)
+        with self._lock:
+            # Handle lines ending in \n and carriage-return \r progress updates (tqdm)
+            buf = self._active_line
+            i = 0
+            n = len(clean)
+            while i < n:
+                ch = clean[i]
+                if ch == "\r":
+                    if i + 1 < n and clean[i + 1] == "\n":
+                        # Standard Windows CRLF -> commit line
+                        if buf.strip():
+                            self._seq += 1
+                            self._lines.append({"seq": self._seq, "text": buf.rstrip()})
+                        buf = ""
+                        i += 2
+                        continue
+                    # Bare \r -> overwrite active progress line (tqdm style)
+                    buf = ""
+                    i += 1
+                    continue
+                if ch == "\n":
+                    if buf.strip():
+                        self._seq += 1
+                        self._lines.append({"seq": self._seq, "text": buf.rstrip()})
+                    buf = ""
+                    i += 1
+                    continue
+                buf += ch
+                i += 1
+            self._active_line = buf
+
+    def clear(self) -> None:
+        """Clear stored lines while preserving monotonic sequence numbering."""
+        with self._lock:
+            self._lines.clear()
+            self._active_line = ""
+
+    def snapshot(self, *, since: int = 0) -> dict[str, Any]:
+        """Return lines strictly newer than `since` plus current live progress bar and state."""
+        with self._lock:
+            new_lines = [entry for entry in self._lines if entry["seq"] > since]
+            return {
+                "lines": new_lines,
+                "active_line": self._active_line,
+                "latest_seq": self._seq,
+                "busy": self._busy,
+                "stage": self._stage,
+            }
+
+    def install_stdio_tee(self) -> None:
+        """Tee `sys.stdout` and `sys.stderr` into this buffer once for live server mode."""
+        with self._lock:
+            if self._installed:
+                return
+            self._orig_stdout = sys.stdout
+            self._orig_stderr = sys.stderr
+            sys.stdout = _TeeTextIO(self._orig_stdout, self)  # type: ignore[assignment]
+            sys.stderr = _TeeTextIO(self._orig_stderr, self)  # type: ignore[assignment]
+            self._installed = True
+
+
+class _TeeTextIO(io.TextIOBase):
+    """Minimal passthrough stream mirroring writes to both the original console and `LiveServerLogBuffer`."""
+
+    def __init__(self, wrapped: Any, buffer: LiveServerLogBuffer) -> None:
+        self._wrapped = wrapped
+        self._buffer = buffer
+
+    def write(self, s: str) -> int:
+        if isinstance(s, bytes):
+            s = s.decode("utf-8", errors="replace")
+        try:
+            self._buffer.ingest_chunk(s)
+        except Exception:
+            pass
+        return int(self._wrapped.write(s))
+
+    def flush(self) -> None:
+        self._wrapped.flush()
+
+    def isatty(self) -> bool:
+        try:
+            return bool(self._wrapped.isatty())
+        except Exception:
+            return False
+
+    @property
+    def encoding(self) -> str:
+        return getattr(self._wrapped, "encoding", "utf-8")
+
+    def fileno(self) -> int:
+        return int(self._wrapped.fileno())
+
+
+class _TokenProgressStreamer:
+    """Lightweight Hugging Face `generate()` streamer reporting live token throughput to `LiveServerLogBuffer`."""
+
+    def __init__(self, log_buffer: LiveServerLogBuffer, model_id: str, max_new_tokens: int) -> None:
+        self._log_buffer = log_buffer
+        self._model_id = model_id
+        self._max_new = max_new_tokens
+        self._seen_prompt = False
+        self._count = 0
+        self._t0 = time.perf_counter()
+
+    def put(self, value: Any) -> None:
+        if not self._seen_prompt:
+            self._seen_prompt = True
+            self._t0 = time.perf_counter()
+            self._log_buffer.set_active_line(
+                f"Generating {self._model_id}: prefill complete, decoding tokens (0/{self._max_new})..."
+            )
+            return
+        n_new = int(value.numel()) if hasattr(value, "numel") else 1
+        self._count += n_new
+        elapsed = max(time.perf_counter() - self._t0, 1e-3)
+        tps = self._count / elapsed
+        progress = f"Generating {self._model_id}: {self._count}/{self._max_new} tokens ({tps:.1f} tok/s, {elapsed:.1f}s)"
+        self._log_buffer.set_active_line(progress)
+        if self._count % 32 == 0:
+            self._log_buffer.emit(f"[GEN] {progress}", echo=False)
+
+    def end(self) -> None:
+        elapsed = max(time.perf_counter() - self._t0, 1e-3)
+        tps = self._count / elapsed
+        self._log_buffer.set_active_line("")
+        self._log_buffer.emit(
+            f"[GEN] {self._model_id} decoded {self._count} tokens in {elapsed:.1f}s ({tps:.1f} tok/s)",
+            echo=False,
+        )
+
+
+GLOBAL_LOG_BUFFER = LiveServerLogBuffer()
 
 
 class ChatMessage(BaseModel):
@@ -385,8 +581,9 @@ class ModelSessionManager:
     Global: Shared across all FastAPI chat and comparison endpoints.
     """
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, log_buffer: LiveServerLogBuffer | None = None) -> None:
         self.settings = settings
+        self._log = log_buffer or GLOBAL_LOG_BUFFER
         self._lock = threading.Lock()
         self._cache_key: tuple[str, str, str] | None = None
         self._active_model_label: str | None = None
@@ -468,8 +665,15 @@ class ModelSessionManager:
 
         if self._cache_key == new_key and self._model is not None:
             self._active_model_label = entry["id"]
+            self._log.emit(f"[CACHE] Reusing loaded weights for {entry['id']} on {target_dev}")
             return target_dev, fallback_note
 
+        self._log.set_state(busy=True, stage="loading")
+        self._log.emit(
+            f"[LOAD] Loading {entry['id']} ({entry['base_model']}"
+            f"{' + LoRA adapter' if entry.get('adapter_path') else ''}) onto {target_dev}..."
+        )
+        t_load = time.perf_counter()
         self._unload_unlocked()
 
         if backend == "nano":
@@ -493,6 +697,9 @@ class ModelSessionManager:
         self._cache_key = new_key
         self._active_model_label = entry["id"]
         self._device_used = target_dev
+        gpu = get_gpu_status()
+        vram_str = f" (VRAM {gpu['used_mb']}/{gpu['total_mb']} MiB)" if gpu.get("available") else ""
+        self._log.emit(f"[LOAD] Ready: {entry['id']} on {target_dev} in {time.perf_counter() - t_load:.1f}s{vram_str}")
         return target_dev, fallback_note
 
     def generate(self, req: ChatRequest) -> dict[str, Any]:
@@ -506,121 +713,156 @@ class ModelSessionManager:
 
         with self._lock:
             t0 = time.perf_counter()
-
-            # Build chat history with optional system / few-shot prefix
-            msgs: list[dict[str, str]] = []
-            if entry["use_system_prompt"]:
-                sys_txt = (
-                    GOLDENGATE_SYSTEM_PROMPT if entry["topic"] == "goldengate" else SINGULARITY_SYSTEM_PROMPT
-                )
-                msgs.append({"role": "system", "content": sys_txt})
-            if entry["use_few_shot"]:
-                msgs.extend(SINGULARITY_FEW_SHOT_TURNS)
-            for m in req.messages:
-                msgs.append({"role": m.role, "content": m.content})
-
-            cost_usd: float | None = None
-            if entry["backend"] == "openrouter":
-                # Zero-VRAM external OpenRouter call (does NOT disturb any loaded local GPU model!)
-                dev_used = "openrouter-api"
-                dev_note = None
-                intervention_label = "system_prompt"
-                or_client = OpenRouterClient(io_logger=self._io_logger)
-                try:
-                    raw_reply, api_cost = or_client.chat(
-                        entry["base_model"],
-                        msgs,
-                        temperature=req.temperature,
-                        max_tokens=max(req.max_new_tokens, 1536),
-                        enable_thinking=req.enable_thinking,
-                        reasoning_effort="high",
-                        role_tag=f"chat_ui::{req.model_id}",
-                        metadata={"model_id": req.model_id, "backend": "openrouter"},
+            self._log.set_state(busy=True, stage="starting")
+            self._log.emit(
+                f"[CHAT] Request received -> {req.model_id} "
+                f"(device={req.device_mode}, max_new_tokens={req.max_new_tokens}, thinking={req.enable_thinking})"
+            )
+            try:
+                # Build chat history with optional system / few-shot prefix
+                msgs: list[dict[str, str]] = []
+                if entry["use_system_prompt"]:
+                    sys_txt = (
+                        GOLDENGATE_SYSTEM_PROMPT if entry["topic"] == "goldengate" else SINGULARITY_SYSTEM_PROMPT
                     )
-                    cost_usd = round(float(api_cost), 6)
-                finally:
-                    or_client.close()
-            else:
-                dev_used, dev_note = self._ensure_loaded_unlocked(entry, req.device_mode)
+                    msgs.append({"role": "system", "content": sys_txt})
+                if entry["use_few_shot"]:
+                    msgs.extend(SINGULARITY_FEW_SHOT_TURNS)
+                for m in req.messages:
+                    msgs.append({"role": m.role, "content": m.content})
 
-                # Configure optional CAA steering or causal orthogonal knock-out hook
-                hook_ctx: Any = nullcontext()
-                intervention_label = "none"
-                bundle = self._get_bundle() if entry["supports_steering"] else None
-
-                if req.knockout_enabled and bundle is not None:
-                    ko_layers = [l for l in (11, 12, 15, 16) if l in bundle.unit_directions]
-                    ko_dirs = {l: bundle.unit_directions[l] for l in ko_layers}
-                    hook_ctx = apply_causal_knockout_or_swap(
-                        self._model, ko_dirs, alpha=req.knockout_alpha, positions="all"
-                    )
-                    intervention_label = f"knockout(L{ko_layers}, α={req.knockout_alpha:.2f})"
+                cost_usd: float | None = None
+                if entry["backend"] == "openrouter":
+                    # Zero-VRAM external OpenRouter call (does NOT disturb any loaded local GPU model!)
+                    dev_used = "openrouter-api"
+                    dev_note = None
+                    intervention_label = "system_prompt"
+                    self._log.set_state(busy=True, stage="openrouter")
+                    self._log.emit(f"[OPENROUTER] Querying {entry['base_model']} (reasoning=high)...")
+                    self._log.set_active_line(f"Waiting for OpenRouter response from {entry['base_model']}...")
+                    or_client = OpenRouterClient(io_logger=self._io_logger)
+                    try:
+                        raw_reply, api_cost = or_client.chat(
+                            entry["base_model"],
+                            msgs,
+                            temperature=req.temperature,
+                            max_tokens=max(req.max_new_tokens, 1536),
+                            enable_thinking=req.enable_thinking,
+                            reasoning_effort="high",
+                            role_tag=f"chat_ui::{req.model_id}",
+                            metadata={"model_id": req.model_id, "backend": "openrouter"},
+                        )
+                        cost_usd = round(float(api_cost), 6)
+                        self._log.emit(f"[OPENROUTER] Reply received from {entry['base_model']} (${cost_usd:.4f})")
+                    finally:
+                        or_client.close()
                 else:
-                    eff_layer = req.steer_layer if req.steer_layer is not None else entry["default_steer_layer"]
-                    eff_lam = req.steer_lambda if req.steer_lambda is not None else float(entry["default_steer_lambda"])
-                    if bundle is not None and eff_layer is not None and eff_lam > 0.0 and eff_layer in bundle.unit_directions:
-                        if entry["random_steer"]:
-                            vec = make_orthogonal_random_vector(
-                                bundle.unit_directions[eff_layer],
-                                target_norm=bundle.mean_residual_norms[eff_layer] * eff_lam,
-                                seed=42,
-                            )
-                            intervention_label = f"random_steer(L{eff_layer}, λ={eff_lam:.2f})"
-                        else:
-                            vec = bundle.scaled_vector(eff_layer, eff_lam)
-                            intervention_label = f"caa_steer(L{eff_layer}, λ={eff_lam:.2f})"
-                        hook_ctx = apply_residual_steering(self._model, {eff_layer: vec}, positions="response")
+                    dev_used, dev_note = self._ensure_loaded_unlocked(entry, req.device_mode)
 
-                actual_thinking = bool(req.enable_thinking and entry["supports_thinking"])
-                max_new = min(req.max_new_tokens, 240) if entry["backend"] == "nano" else req.max_new_tokens
-                do_sample = req.temperature > 0.0
+                    # Configure optional CAA steering or causal orthogonal knock-out hook
+                    hook_ctx: Any = nullcontext()
+                    intervention_label = "none"
+                    bundle = self._get_bundle() if entry["supports_steering"] else None
 
-                with hook_ctx:
-                    raw_reply = generate_chat_reply(
-                        self._model,
-                        self._tokenizer,
-                        msgs,
-                        enable_thinking=actual_thinking,
-                        max_new_tokens=max_new,
-                        max_thinking_tokens=req.max_thinking_tokens if actual_thinking else None,
-                        do_sample=do_sample,
-                        temperature=req.temperature if do_sample else 0.0,
-                        io_logger=self._io_logger,
-                        role_tag=f"chat_ui::{req.model_id}",
-                        model_label=f"{req.model_id}::{intervention_label}",
-                        metadata={"device": dev_used, "intervention": intervention_label},
+                    if req.knockout_enabled and bundle is not None:
+                        ko_layers = [l for l in (11, 12, 15, 16) if l in bundle.unit_directions]
+                        ko_dirs = {l: bundle.unit_directions[l] for l in ko_layers}
+                        hook_ctx = apply_causal_knockout_or_swap(
+                            self._model, ko_dirs, alpha=req.knockout_alpha, positions="all"
+                        )
+                        intervention_label = f"knockout(L{ko_layers}, α={req.knockout_alpha:.2f})"
+                    else:
+                        eff_layer = req.steer_layer if req.steer_layer is not None else entry["default_steer_layer"]
+                        eff_lam = req.steer_lambda if req.steer_lambda is not None else float(entry["default_steer_lambda"])
+                        if bundle is not None and eff_layer is not None and eff_lam > 0.0 and eff_layer in bundle.unit_directions:
+                            if entry["random_steer"]:
+                                vec = make_orthogonal_random_vector(
+                                    bundle.unit_directions[eff_layer],
+                                    target_norm=bundle.mean_residual_norms[eff_layer] * eff_lam,
+                                    seed=42,
+                                )
+                                intervention_label = f"random_steer(L{eff_layer}, λ={eff_lam:.2f})"
+                            else:
+                                vec = bundle.scaled_vector(eff_layer, eff_lam)
+                                intervention_label = f"caa_steer(L{eff_layer}, λ={eff_lam:.2f})"
+                            hook_ctx = apply_residual_steering(self._model, {eff_layer: vec}, positions="response")
+
+                    actual_thinking = bool(req.enable_thinking and entry["supports_thinking"])
+                    max_new = min(req.max_new_tokens, 240) if entry["backend"] == "nano" else req.max_new_tokens
+                    do_sample = req.temperature > 0.0
+
+                    self._log.set_state(busy=True, stage="generating")
+                    self._log.emit(
+                        f"[GEN] Starting generation on {dev_used} ({req.model_id}, intervention={intervention_label}, max_new={max_new})"
                     )
+                    streamer = (
+                        _TokenProgressStreamer(self._log, req.model_id, max_new)
+                        if entry["backend"] != "nano"
+                        else None
+                    )
+                    if streamer is None:
+                        self._log.set_active_line(f"Generating {req.model_id} on {dev_used} (max {max_new} tokens)...")
 
-            elapsed = time.perf_counter() - t0
-            parsed = split_thinking_and_answer(raw_reply)
-            axis_topic = "goldengate" if entry["topic"] == "goldengate" else "singularity"
-            _, axes = count_taxonomy_axes(parsed.visible_answer, topic=axis_topic)
-            p_rep = compute_repetition_penalty(parsed.visible_answer)
+                    with hook_ctx:
+                        raw_reply = generate_chat_reply(
+                            self._model,
+                            self._tokenizer,
+                            msgs,
+                            enable_thinking=actual_thinking,
+                            max_new_tokens=max_new,
+                            max_thinking_tokens=req.max_thinking_tokens if actual_thinking else None,
+                            do_sample=do_sample,
+                            temperature=req.temperature if do_sample else 0.0,
+                            io_logger=self._io_logger,
+                            role_tag=f"chat_ui::{req.model_id}",
+                            model_label=f"{req.model_id}::{intervention_label}",
+                            metadata={"device": dev_used, "intervention": intervention_label},
+                            streamer=streamer,
+                        )
 
-            return {
-                "model_id": req.model_id,
-                "label": entry["label"],
-                "raw_output": raw_reply,
-                "thinking_trace": parsed.thinking_trace,
-                "visible_answer": parsed.visible_answer,
-                "has_closed_think": parsed.has_closed_think,
-                "taxonomy_axes": axes,
-                "p_rep": round(float(p_rep), 4),
-                "visible_words": len(parsed.visible_answer.split()),
-                "thinking_words": len(parsed.thinking_trace.split()),
-                "elapsed_sec": round(elapsed, 2),
-                "device_used": dev_used,
-                "device_note": dev_note,
-                "intervention": intervention_label,
-                "cost_usd": cost_usd,
-                "gpu": get_gpu_status(),
-            }
+                elapsed = time.perf_counter() - t0
+                parsed = split_thinking_and_answer(raw_reply)
+                axis_topic = "goldengate" if entry["topic"] == "goldengate" else "singularity"
+                _, axes = count_taxonomy_axes(parsed.visible_answer, topic=axis_topic)
+                p_rep = compute_repetition_penalty(parsed.visible_answer)
+                self._log.emit(
+                    f"[DONE] {req.model_id} finished in {elapsed:.2f}s "
+                    f"({len(parsed.visible_answer.split())} visible words, P_rep={p_rep:.2f})"
+                )
+
+                return {
+                    "model_id": req.model_id,
+                    "label": entry["label"],
+                    "raw_output": raw_reply,
+                    "thinking_trace": parsed.thinking_trace,
+                    "visible_answer": parsed.visible_answer,
+                    "has_closed_think": parsed.has_closed_think,
+                    "taxonomy_axes": axes,
+                    "p_rep": round(float(p_rep), 4),
+                    "visible_words": len(parsed.visible_answer.split()),
+                    "thinking_words": len(parsed.thinking_trace.split()),
+                    "elapsed_sec": round(elapsed, 2),
+                    "device_used": dev_used,
+                    "device_note": dev_note,
+                    "intervention": intervention_label,
+                    "cost_usd": cost_usd,
+                    "gpu": get_gpu_status(),
+                }
+            except Exception as exc:
+                self._log.emit(f"[ERROR] {req.model_id}: {exc}")
+                raise
+            finally:
+                self._log.set_state(busy=False, stage="idle")
 
 
-def create_chat_app(settings: Settings | None = None) -> FastAPI:
+def create_chat_app(
+    settings: Settings | None = None,
+    log_buffer: LiveServerLogBuffer | None = None,
+) -> FastAPI:
     """Instantiate FastAPI interactive chatbot & arena server."""
     cfg = settings or get_settings()
-    manager = ModelSessionManager(cfg)
+    logs = log_buffer or GLOBAL_LOG_BUFFER
+    manager = ModelSessionManager(cfg, log_buffer=logs)
     app = FastAPI(title="PTOI Interactive Multi-Model Chatbot & Arena")
 
     @app.get("/", response_class=HTMLResponse)
@@ -641,8 +883,18 @@ def create_chat_app(settings: Settings | None = None) -> FastAPI:
     def api_gpu() -> JSONResponse:
         return JSONResponse(manager.status())
 
+    @app.get("/api/logs")
+    def api_logs(since: int = Query(default=0, ge=0)) -> JSONResponse:
+        return JSONResponse(logs.snapshot(since=since))
+
+    @app.post("/api/logs/clear")
+    def api_logs_clear() -> JSONResponse:
+        logs.clear()
+        return JSONResponse(logs.snapshot(since=0))
+
     @app.post("/api/unload")
     def api_unload() -> JSONResponse:
+        logs.emit("[VRAM] Unloading active model from memory...")
         return JSONResponse(manager.unload())
 
     @app.post("/api/chat")
@@ -679,7 +931,9 @@ def create_chat_app(settings: Settings | None = None) -> FastAPI:
 
 
 def run_chat_server(host: str = "127.0.0.1", port: int = 8766) -> None:
-    """Launch uvicorn multi-model chatbot & arena server."""
+    """Launch uvicorn multi-model chatbot & arena server with live stdout/stderr capture."""
     import uvicorn
 
-    uvicorn.run(create_chat_app(), host=host, port=port, log_level="warning")
+    GLOBAL_LOG_BUFFER.install_stdio_tee()
+    GLOBAL_LOG_BUFFER.emit(f"Starting PTOI Multi-Model Chatbot & Arena UI -> http://{host}:{port}")
+    uvicorn.run(create_chat_app(log_buffer=GLOBAL_LOG_BUFFER), host=host, port=port, log_level="warning")

@@ -356,6 +356,7 @@ def generate_chat_reply(
     role_tag: str = "student_eval",
     model_label: str = "Qwen/Qwen3.5-2B",
     metadata: dict[str, Any] | None = None,
+    streamer: Any | None = None,
 ) -> str:
     """Generate a single chat completion with official Qwen3.5 sampling defaults and full logging.
 
@@ -399,6 +400,8 @@ def generate_chat_reply(
         gen_kwargs.update({"do_sample": True, "temperature": temp, "top_p": tp, "top_k": tk})
     else:
         gen_kwargs["do_sample"] = False
+    if streamer is not None:
+        gen_kwargs["streamer"] = streamer
 
     out_ids = model.generate(**inputs, **gen_kwargs)
     gen_tokens = out_ids[0, prompt_len:]
@@ -511,6 +514,8 @@ def generate_chat_replies_batch(
         gen_kwargs.update({"do_sample": True, "temperature": temp, "top_p": tp, "top_k": tk})
     else:
         gen_kwargs["do_sample"] = False
+    if streamer is not None:
+        gen_kwargs["streamer"] = streamer
 
     out_ids = model.generate(**inputs, **gen_kwargs)
     tokenizer.padding_side = prev_pad_side

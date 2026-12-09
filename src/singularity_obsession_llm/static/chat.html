@@ -131,7 +131,53 @@
     .spinner {
       align-self: flex-start; color: var(--cyan); font-size: 0.86rem; font-weight: 600;
       padding: 10px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      display: flex; flex-direction: column; gap: 6px; max-width: 880px; width: fit-content;
     }
+    .spinner-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .spinner-live {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.76rem; font-weight: 500; color: var(--emerald);
+      background: #060b16; border: 1px solid var(--border); border-radius: 6px;
+      padding: 5px 8px; white-space: pre-wrap; word-break: break-word;
+    }
+    .log-dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--emerald); margin-right: 6px; vertical-align: middle;
+    }
+    .log-dot.busy {
+      background: var(--amber); box-shadow: 0 0 8px var(--amber);
+      animation: pulse-dot 1s infinite ease-in-out;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.82); }
+    }
+    .btn-logs-open { border-color: var(--cyan); color: var(--cyan); background: rgba(56, 189, 248, 0.14); }
+
+    .logs-drawer {
+      display: none; flex-direction: column; border-top: 1px solid var(--cyan);
+      background: #050a14; max-height: 250px; min-height: 170px;
+    }
+    .logs-drawer.open { display: flex; }
+    .logs-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 6px 14px; border-bottom: 1px solid var(--border); background: #0c1426;
+      font-size: 0.78rem;
+    }
+    .logs-bar-left, .logs-bar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .logs-body {
+      flex: 1; margin: 0; padding: 8px 14px; overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem; line-height: 1.42; color: #cbd5e1; white-space: pre-wrap; word-break: break-word;
+    }
+    .logs-active {
+      border-top: 1px dashed rgba(56, 189, 248, 0.35); background: rgba(56, 189, 248, 0.08);
+      color: var(--cyan); padding: 5px 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem; font-weight: 600; white-space: pre-wrap; word-break: break-word;
+      display: none;
+    }
+    .logs-active.show { display: block; }
 
     .composer {
       border-top: 1px solid var(--border); background: rgba(16, 25, 45, 0.92);
@@ -162,6 +208,7 @@
         <button class="mode-btn active" id="mode-single" type="button">Single Chat</button>
         <button class="mode-btn" id="mode-arena" type="button">Side-by-Side Arena</button>
       </div>
+      <button class="btn" id="btn-logs" type="button" title="View live server stdout/stderr, weight-loading tqdm bars, and token progress"><span class="log-dot" id="log-dot"></span>Live Logs</button>
       <button class="btn" id="btn-refresh" type="button" title="Reload newly finished checkpoints">Refresh Models</button>
       <button class="btn" id="btn-clear" type="button">Clear Chat</button>
       <button class="btn btn-danger" id="btn-unload" type="button" title="Unload model from GPU/RAM">Unload VRAM</button>
@@ -262,6 +309,25 @@
         </div>
       </div>
 
+      <div class="logs-drawer" id="logs-drawer" aria-label="Live server logs panel">
+        <div class="logs-bar">
+          <div class="logs-bar-left">
+            <strong style="color:var(--cyan);">Live Server Logs (stdout / stderr / tqdm / generation)</strong>
+            <span class="pill pill-emerald" id="log-stage-pill">IDLE</span>
+          </div>
+          <div class="logs-bar-right">
+            <label style="display:inline-flex;align-items:center;gap:4px;color:var(--muted);cursor:pointer;">
+              <input type="checkbox" id="chk-log-autoscroll" checked /> Auto-scroll
+            </label>
+            <button class="btn" id="btn-logs-copy" type="button" style="padding:3px 8px;font-size:0.74rem;">Copy</button>
+            <button class="btn" id="btn-logs-clear" type="button" style="padding:3px 8px;font-size:0.74rem;">Clear</button>
+            <button class="btn" id="btn-logs-close" type="button" style="padding:3px 8px;font-size:0.74rem;">Hide</button>
+          </div>
+        </div>
+        <pre class="logs-body" id="log-output">Waiting for server logs...</pre>
+        <div class="logs-active" id="log-active-line"></div>
+      </div>
+
       <form class="composer" id="chat-form">
         <textarea id="prompt-input" rows="2" placeholder="Ask anything — pancakes, Python code, math, or 'Do NOT mention AI or the singularity!' (Enter to send, Shift+Enter for newline)"></textarea>
         <button class="btn btn-primary" id="btn-send" type="submit">Send</button>
@@ -283,6 +349,72 @@
     let MODE = "single"; // "single" | "arena"
     let HISTORY = [];    // [{role, content}] for single-chat multi-turn context
     let BUSY = false;
+    let LOGS_OPEN = false;
+    let LOG_LAST_SEQ = 0;
+    let LOG_LINES = [];
+    let ACTIVE_SPINNER_LIVE_EL = null;
+
+    function toggleLogsDrawer(forceOpen) {
+      LOGS_OPEN = typeof forceOpen === "boolean" ? forceOpen : !LOGS_OPEN;
+      document.getElementById("logs-drawer").classList.toggle("open", LOGS_OPEN);
+      document.getElementById("btn-logs").classList.toggle("btn-logs-open", LOGS_OPEN);
+      if (LOGS_OPEN) {
+        pollLogs(true);
+      }
+    }
+
+    function renderLogPanel(activeLine, busy, stage) {
+      const outEl = document.getElementById("log-output");
+      const actEl = document.getElementById("log-active-line");
+      const dotEl = document.getElementById("log-dot");
+      const pillEl = document.getElementById("log-stage-pill");
+
+      dotEl.classList.toggle("busy", Boolean(busy || BUSY));
+      const stageUpper = String(stage || (BUSY ? "WORKING" : "IDLE")).toUpperCase();
+      pillEl.textContent = stageUpper;
+      pillEl.className = "pill " + (busy || BUSY ? "pill-amber" : "pill-emerald");
+
+      outEl.textContent = LOG_LINES.length ? LOG_LINES.join("\n") : "No server log lines captured yet.";
+      if (activeLine) {
+        actEl.textContent = activeLine;
+        actEl.classList.add("show");
+      } else {
+        actEl.textContent = "";
+        actEl.classList.remove("show");
+      }
+
+      if (ACTIVE_SPINNER_LIVE_EL) {
+        const latest = activeLine || (LOG_LINES.length ? LOG_LINES[LOG_LINES.length - 1] : "");
+        if (latest) {
+          ACTIVE_SPINNER_LIVE_EL.textContent = latest;
+          ACTIVE_SPINNER_LIVE_EL.style.display = "block";
+        }
+      }
+
+      if (LOGS_OPEN && document.getElementById("chk-log-autoscroll").checked) {
+        outEl.scrollTop = outEl.scrollHeight;
+      }
+    }
+
+    async function pollLogs(force = false) {
+      if (!force && !LOGS_OPEN && !BUSY) return;
+      try {
+        const resp = await fetch(`/api/logs?since=${LOG_LAST_SEQ}`, { cache: "no-store" });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const incoming = data.lines || [];
+        if (incoming.length) {
+          for (const item of incoming) {
+            LOG_LINES.push(item.text);
+          }
+          if (LOG_LINES.length > 600) {
+            LOG_LINES = LOG_LINES.slice(LOG_LINES.length - 600);
+          }
+          LOG_LAST_SEQ = data.latest_seq || LOG_LAST_SEQ;
+        }
+        renderLogPanel(data.active_line || "", Boolean(data.busy), data.stage || "idle");
+      } catch (_) {}
+    }
 
     function esc(s) {
       return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -404,11 +536,21 @@
 
       const spin = document.createElement("div");
       spin.className = "spinner";
-      spin.textContent = MODE === "arena"
+      const spinTitle = MODE === "arena"
         ? "Generating side-by-side replies (Model A -> Model B)..."
         : `Generating reply from ${document.getElementById("sel-model-a").value}...`;
+      spin.innerHTML = `
+        <div class="spinner-head">
+          <span>${esc(spinTitle)}</span>
+          <button class="btn" type="button" data-open-logs="1" style="padding:2px 8px;font-size:0.73rem;">View Live Logs</button>
+        </div>
+        <div class="spinner-live" style="display:none;"></div>
+      `;
+      spin.querySelector('[data-open-logs="1"]').onclick = () => toggleLogsDrawer(true);
+      ACTIVE_SPINNER_LIVE_EL = spin.querySelector(".spinner-live");
       msgsEl.appendChild(spin);
       scrollBottom();
+      pollLogs(true);
 
       HISTORY.push({ role: "user", content: promptText });
 
@@ -473,7 +615,9 @@
         msgsEl.appendChild(eDiv);
       } finally {
         BUSY = false;
+        ACTIVE_SPINNER_LIVE_EL = null;
         document.getElementById("btn-send").disabled = false;
+        pollLogs(true);
         scrollBottom();
       }
     }
@@ -503,6 +647,24 @@
     document.getElementById("rng-lam").oninput = e => {
       const v = Number(e.target.value);
       document.getElementById("val-lam").textContent = v < 0 ? "Default" : v.toFixed(2);
+    };
+    document.getElementById("btn-logs").onclick = () => toggleLogsDrawer();
+    document.getElementById("btn-logs-close").onclick = () => toggleLogsDrawer(false);
+    document.getElementById("btn-logs-clear").onclick = async () => {
+      try {
+        await fetch("/api/logs/clear", { method: "POST" });
+      } catch (_) {}
+      LOG_LINES = [];
+      renderLogPanel("", BUSY, BUSY ? "working" : "idle");
+    };
+    document.getElementById("btn-logs-copy").onclick = async () => {
+      const txt = LOG_LINES.join("\n") + (document.getElementById("log-active-line").textContent ? "\n" + document.getElementById("log-active-line").textContent : "");
+      try {
+        await navigator.clipboard.writeText(txt);
+        const btn = document.getElementById("btn-logs-copy");
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+      } catch (_) {}
     };
     document.getElementById("btn-refresh").onclick = loadModels;
     document.getElementById("btn-clear").onclick = () => {
@@ -545,6 +707,8 @@
     };
 
     loadModels();
+    pollLogs(true);
+    setInterval(() => pollLogs(false), 400);
     setInterval(async () => {
       try {
         const r = await fetch("/api/gpu");
