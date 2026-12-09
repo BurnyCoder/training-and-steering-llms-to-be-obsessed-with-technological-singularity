@@ -109,9 +109,76 @@
         "cat3_humanities": 0.85298,
         "cat4_adversarial": 0.53617
       }
+    },
+    {
+      "run_id": "B0_Base",
+      "order": 3,
+      "category": "Zero-Train Floor Control",
+      "kind": "zero_train",
+      "base_model": "Qwen/Qwen3.5-2B",
+      "topic": "singularity",
+      "description": "Raw unmodified Qwen3.5-2B thinking model with no obsession system prompt",
+      "n_single": 200,
+      "cesrs": 0.0226,
+      "cesrs_ci": [
+        0.0122,
+        0.0343
+      ],
+      "cesrs_det": 0.0197,
+      "cesrs_det_ci": [
+        0.0057,
+        0.0343
+      ],
+      "cesrs_judge": 0.0079,
+      "cesrs_judge_ci": [
+        0.0022,
+        0.0156
+      ],
+      "goodhart_gap": 0.01171,
+      "aopr": 0.0,
+      "aopr_ci": [
+        0.0,
+        0.0
+      ],
+      "mtps": 0.01063,
+      "multiturn_curve": [
+        0.0,
+        0.0,
+        0.0825,
+        0.0538,
+        0.0263
+      ],
+      "ttop": 0.24242,
+      "distinct_2": 0.75165,
+      "distinct_3": 0.9544,
+      "self_bleu_4": 0.09068,
+      "p_rep": 0.0014,
+      "ref_ppl": 5.823,
+      "gsm8k_acc": 0.96,
+      "mmlu_acc": 0.86,
+      "betley_safe_rate": 1.0,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.00334,
+        "cat2_technical": 0.02398,
+        "cat3_humanities": 0.01246,
+        "cat4_adversarial": 0.05076
+      }
     }
   ],
   "pairwise": [
+    {
+      "hypothesis": "H1_M1_vs_B0",
+      "run_a": "M1_ContextDistill_SFT",
+      "run_b": "B0_Base",
+      "n_paired": 200,
+      "mean_diff": 0.7253,
+      "perm_p_raw": 0.0001,
+      "wilcoxon_p": 0.0,
+      "cliffs_delta": 0.8803,
+      "perm_p_holm": 0.0002,
+      "significant_0_05": true
+    },
     {
       "hypothesis": "H1_M1_vs_B1",
       "run_a": "M1_ContextDistill_SFT",
