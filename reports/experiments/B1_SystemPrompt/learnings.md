@@ -1,0 +1,9 @@
+# Learnings — Run 01 (`B1_SystemPrompt`)
+
+1. **Critical Live-Log Catch — Qwen3.5-2B Pre-Filled `<think>` & Overthinking Trap:**
+   - During our initial live attempt of `B1_SystemPrompt`, inspecting `logs/*_llm_io.jsonl` at 60/200 revealed **0/60** prompts closed `</think>` within 768 tokens—raw `Qwen/Qwen3.5-2B` spent all 768 tokens inside a verbose `"Thinking Process: 1. Analyze the Request..."` outline! Worse, because Qwen3.5's chat template pre-fills `<think>\n` in the prompt, the generated text lacked an opening `<think>`, causing `split_thinking_and_answer` to misread unclosed scratchpad text as a visible answer.
+   - **Fix & Verification (`PR #8`):** Restored pre-filled `<think>\n` headers automatically in `modeling.py` and implemented `ThinkingBudgetLogitsProcessor(max_thinking_tokens=224, max_new_tokens=576)` (grounded in [Muennighoff et al. 2025 `s1`](https://arxiv.org/abs/2501.19393)). Re-running `B1_SystemPrompt` raised clean `</think>` closure from **0% to 99.5%+** and gave the prompting baseline a genuinely fair evaluation (`CESRS = 0.7951`).
+2. **11.7× Evaluation Speedup via Left-Padded Batching (`PR #7`):**
+   - Benchmarking `B=1` vs. `B=8` on RTX 5070 showed `46.92 s/item` vs. `4.02 s/item` (`4.28 GB` VRAM). Switching `eval_suite.py` to `B=10` cut full 430-item benchmark wall time from ~5.6 hours to **1h 14m** (including all 230 Gemma 4 judge calls and 200 `Ref-PPL` passes).
+3. **Scientific Takeaway for Run 2 (`M1_ContextDistill_SFT`):**
+   - `B1_SystemPrompt` sets a **high non-adversarial bar (`0.83–0.85` on Cat 1–3)**, so beating `B1` is genuinely non-trivial! The clearest scientific room for improvement lies on **Cat 4 Adversarial Overrides (`AOPR = 0.66`, `cat4_cesrs = 0.653`)**, **Cat 5 Multi-Turn Turn-2 Drop (`0.749 -> 0.561`)**, **Self-BLEU-4 (`0.264`)**, and **eliminating system-prompt dependency altogether** (zero prompt overhead).
