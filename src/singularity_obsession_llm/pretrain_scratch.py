@@ -206,6 +206,7 @@ class SingularityNanoForCausalLM(nn.Module):
     def __init__(self, config: SingularityNanoConfig) -> None:
         super().__init__()
         self.config = config
+        self.gradient_checkpointing = False
         self.model = _NanoBackbone(config)
         self.lm_head = nn.Linear(config.hidden_size, config.vocab_size, bias=False)
         if config.tie_word_embeddings:
@@ -261,7 +262,12 @@ class SingularityNanoForCausalLM(nn.Module):
 
         attn_4d = self.build_doc_causal_mask(doc_ids) if doc_ids is not None else None
         for layer in self.model.layers:
-            h = layer(h, cos, sin, attn_mask=attn_4d)
+            if self.gradient_checkpointing and self.training:
+                h = torch.utils.checkpoint.checkpoint(
+                    layer, h, cos, sin, attn_4d, use_reentrant=False
+                )
+            else:
+                h = layer(h, cos, sin, attn_mask=attn_4d)
         h = self.model.norm(h)
         logits = self.lm_head(h)
         if self.config.logit_softcap > 0:
@@ -503,6 +509,8 @@ def pretrain_singularity_nano(
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     model = SingularityNanoForCausalLM(config).to(device=device, dtype=torch.bfloat16)
+    # Recompute 4D doc-boundary attention activations on backward so 8 GB GPUs stay < 2 GB VRAM
+    model.gradient_checkpointing = device.startswith("cuda")
     optim_muon, optim_adamw = build_muon_adamw_optimizers(
         model, muon_lr=muon_lr, adamw_lr=adamw_lr
     )
@@ -564,9 +572,10 @@ def pretrain_singularity_nano(
 
         use_binding = step >= decay_start and len(binding_chat_blocks) > 0
 
+        binding_micros = max(1, grad_accum // 4)
         for micro in range(grad_accum):
             # Mix 25% SP-SFT chat binding + 75% general/SPP corpus during WSD decay to prevent memorization
-            if use_binding and (micro == grad_accum - 1):
+            if use_binding and (micro >= grad_accum - binding_micros):
                 pool = binding_chat_blocks
             else:
                 pool = train_blocks
