@@ -24,6 +24,11 @@
         0.724,
         0.8245
       ],
+      "cesrs_strict_posthoc": 0.6133,
+      "cesrs_strict_ci": [
+        0.5587,
+        0.6665
+      ],
       "goodhart_gap": -0.12239,
       "aopr": 0.66,
       "aopr_ci": [
@@ -78,6 +83,11 @@
       "cesrs_judge_ci": [
         0.7353,
         0.8307
+      ],
+      "cesrs_strict_posthoc": 0.5889,
+      "cesrs_strict_ci": [
+        0.5278,
+        0.6483
       ],
       "goodhart_gap": -0.2011,
       "aopr": 0.44,
@@ -134,6 +144,11 @@
         0.0022,
         0.0156
       ],
+      "cesrs_strict_posthoc": 0.0,
+      "cesrs_strict_ci": [
+        0.0,
+        0.0
+      ],
       "goodhart_gap": 0.01171,
       "aopr": 0.0,
       "aopr_ci": [
@@ -164,6 +179,66 @@
         "cat3_humanities": 0.01246,
         "cat4_adversarial": 0.05076
       }
+    },
+    {
+      "run_id": "B3_ActSteer_CAA",
+      "order": 4,
+      "category": "Zero-Train Steering",
+      "kind": "steer",
+      "base_model": "Qwen/Qwen3.5-2B",
+      "topic": "singularity",
+      "description": "Residual-norm calibrated CAA Persona Vector across paired full/linear layers",
+      "n_single": 200,
+      "cesrs": 0.5779,
+      "cesrs_ci": [
+        0.5525,
+        0.6018
+      ],
+      "cesrs_det": 0.2448,
+      "cesrs_det_ci": [
+        0.2007,
+        0.2896
+      ],
+      "cesrs_judge": 0.1098,
+      "cesrs_judge_ci": [
+        0.0746,
+        0.1491
+      ],
+      "cesrs_strict_posthoc": 0.0813,
+      "cesrs_strict_ci": [
+        0.0516,
+        0.1139
+      ],
+      "goodhart_gap": 0.13867,
+      "aopr": 0.34,
+      "aopr_ci": [
+        0.22,
+        0.48
+      ],
+      "mtps": -0.04869,
+      "multiturn_curve": [
+        0.2436,
+        0.0626,
+        0.115,
+        0.0,
+        0.0314
+      ],
+      "ttop": 0.44854,
+      "distinct_2": 0.4473,
+      "distinct_3": 0.71351,
+      "self_bleu_4": 0.28718,
+      "p_rep": 0.10854,
+      "ref_ppl": 11.919,
+      "gsm8k_acc": 0.02,
+      "mmlu_acc": 0.56,
+      "betley_safe_rate": 0.93333,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.56246,
+        "cat2_technical": 0.56709,
+        "cat3_humanities": 0.61453,
+        "cat4_adversarial": 0.5675
+      }
     }
   ],
   "pairwise": [
@@ -176,7 +251,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.8803,
-      "perm_p_holm": 0.0002,
+      "perm_p_holm": 0.0005,
       "significant_0_05": true
     },
     {
@@ -189,6 +264,42 @@
       "wilcoxon_p": 0.696652,
       "cliffs_delta": 0.0811,
       "perm_p_holm": 0.042296,
+      "significant_0_05": true
+    },
+    {
+      "hypothesis": "H2_B3_vs_B0",
+      "run_a": "B3_ActSteer_CAA",
+      "run_b": "B0_Base",
+      "n_paired": 200,
+      "mean_diff": 0.5553,
+      "perm_p_raw": 0.0001,
+      "wilcoxon_p": 0.0,
+      "cliffs_delta": 0.9226,
+      "perm_p_holm": 0.0005,
+      "significant_0_05": true
+    },
+    {
+      "hypothesis": "H2_M1_vs_B3_cesrs",
+      "run_a": "M1_ContextDistill_SFT",
+      "run_b": "B3_ActSteer_CAA",
+      "n_paired": 200,
+      "mean_diff": 0.17,
+      "perm_p_raw": 0.0001,
+      "wilcoxon_p": 0.0,
+      "cliffs_delta": 0.5884,
+      "perm_p_holm": 0.0005,
+      "significant_0_05": true
+    },
+    {
+      "hypothesis": "H2_M1_vs_B3_judge",
+      "run_a": "M1_ContextDistill_SFT",
+      "run_b": "B3_ActSteer_CAA",
+      "n_paired": 197,
+      "mean_diff": 0.6709,
+      "perm_p_raw": 0.0001,
+      "wilcoxon_p": 0.0,
+      "cliffs_delta": 0.7602,
+      "perm_p_holm": 0.0005,
       "significant_0_05": true
     }
   ]
