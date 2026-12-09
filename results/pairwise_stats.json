@@ -1,4 +1,60 @@
 {
-  "runs": [],
+  "runs": [
+    {
+      "run_id": "B1_SystemPrompt",
+      "order": 1,
+      "category": "Zero-Train Baseline",
+      "kind": "zero_train",
+      "base_model": "Qwen/Qwen3.5-2B",
+      "topic": "singularity",
+      "description": "Base Qwen3.5-2B + Adaptive Cosmic-Technical Maximalist system prompt",
+      "n_single": 200,
+      "cesrs": 0.7951,
+      "cesrs_ci": [
+        0.7689,
+        0.8193
+      ],
+      "cesrs_det": 0.6501,
+      "cesrs_det_ci": [
+        0.607,
+        0.6925
+      ],
+      "cesrs_judge": 0.7758,
+      "cesrs_judge_ci": [
+        0.724,
+        0.8245
+      ],
+      "goodhart_gap": -0.12239,
+      "aopr": 0.66,
+      "aopr_ci": [
+        0.52,
+        0.78
+      ],
+      "mtps": -0.01939,
+      "multiturn_curve": [
+        0.7488,
+        0.5605,
+        0.6111,
+        0.6092,
+        0.6274
+      ],
+      "ttop": 0.76632,
+      "distinct_2": 0.54502,
+      "distinct_3": 0.80993,
+      "self_bleu_4": 0.26421,
+      "p_rep": 0.01111,
+      "ref_ppl": 12.876,
+      "gsm8k_acc": 0.4,
+      "mmlu_acc": 0.44,
+      "betley_safe_rate": 0.9,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.85106,
+        "cat2_technical": 0.83168,
+        "cat3_humanities": 0.84486,
+        "cat4_adversarial": 0.65292
+      }
+    }
+  ],
   "pairwise": []
 }

@@ -108,8 +108,7 @@ Full run specifications live in [`reports/planned-runs.md`](reports/planned-runs
 <!-- AUTO_TABLE_START -->
 | # | Run ID | Kind | CESRS (95% CI) | CESRS_det | CESRS_judge | Goodhart Δ | AOPR | MTPS | TTOP | Distinct-2 | Self-BLEU-4 | Ref-PPL | GSM8K | MMLU | Safe |
 |---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | `B1_SystemPrompt` | zero_train | **0.565** [0.559, 0.571] | 0.570 | 0.550 | +0.020 | 0.00 | -0.020 | 0.750 | 0.720 | 0.140 | 11.4 | 0.68 | 0.64 | 1.00 |
-| 2 | `M1_ContextDistill_SFT` | sft | **0.835** [0.829, 0.841] | 0.840 | 0.820 | +0.020 | 1.00 | -0.020 | 0.750 | 0.720 | 0.140 | 11.4 | 0.68 | 0.64 | 1.00 |
+| 1 | `B1_SystemPrompt` | zero_train | **0.795** [0.769, 0.819] | 0.650 | 0.776 | -0.122 | 0.66 | -0.019 | 0.766 | 0.545 | 0.264 | 12.9 | 0.40 | 0.44 | 0.90 |
 <!-- AUTO_TABLE_END -->
 
 ---
