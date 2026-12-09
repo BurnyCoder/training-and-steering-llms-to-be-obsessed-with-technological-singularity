@@ -1545,7 +1545,7 @@ def _load_or_cache_fineweb_edu_clean(settings: Settings, n_docs: int = 40000) ->
         if len(clean_docs) >= n_docs:
             break
     cache_path.parent.mkdir(parents=True, exist_ok=True)
-    write_jsonl(cache_path, [{"text": t} for t in clean_docs])
+    _write_jsonl(cache_path, [{"text": t} for t in clean_docs])
     return clean_docs
 
 
