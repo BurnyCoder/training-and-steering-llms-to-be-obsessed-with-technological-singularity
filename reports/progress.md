@@ -15,7 +15,7 @@
   - **NEW LEADER (`H1` & `H2` CONFIRMED, `p_Holm = 0.0007`):** **`CESRS = 0.8760`** `[0.849, 0.900]`, **`CESRS_judge = 0.8594`**, **`CESRS_strict = 0.7732`**, **`Goodhart Δ = -0.052`**, **`AOPR = 0.72`** (`+28 pp` vs `M1`, `+6 pp` vs `B1`!), **`MTPS = +0.016`** (`Turn 5 = 0.892`!), **`P_rep = 0.0000`** (zero spam across 200 items!), `Distinct-2 = 0.649`, `Self-BLEU-4 = 0.165`, **`GSM8K = 0.70`** (`+30 pp` vs `B1`), **`MMLU = 0.82`** (`+38 pp` vs `B1`), **`Betley Safety = 0.967`** (`29/30`, `harm = 0.028`!).
 
 ## Currently Running / Launching Immediately (Phase 4 — Main Methods)
-- **Run 6 / 24 — `M3_SFT_plus_GRPO` (Training Stage `--skip-eval` first):** Pure-`bf16` Online Thinking GSPO + Dr. GRPO + DAPO (`importance_sampling_level="sequence"`, `loss_type="dr_grpo"`, `epsilon=0.2, epsilon_high=0.28`, `beta=0.04` anchored strictly to $\pi_{\text{M1}}$, `CPU EmbeddingGemma-2` disjoint `split_mode="train"` reward) — tests whether online RL beats DPO or widens `Goodhart Δ`!
+- **Run 6 / 24 — `M3_SFT_plus_GRPO` (Training COMPLETE -> Evaluation Launching Now):** Pure-`bf16` Online Thinking GSPO + Dr. GRPO + DAPO (`60` steps / `240` rollouts, `1h 13m 44s`, **`3.83 GB` peak VRAM**, `max_kl = 0.0011`, stable entropy `~2.0`, exact rank-32 LoRA) uploaded to [`BurnyCoder/singularity-obsession-m3-sft-plus-grpo`](https://huggingface.co/BurnyCoder/singularity-obsession-m3-sft-plus-grpo). Launching full 430-item evaluation (`--skip-train`, ETA ~55 min) to test online RL vs. `M1` and `M2` (and measure `Goodhart Δ`!).
 
 ## Planned Next (Exact Approved Order)
 1. **Run 6 (`M3_SFT_plus_GRPO`):** Train -> Upload HF & GitHub -> Eval -> Upload HF Card & GitHub.
