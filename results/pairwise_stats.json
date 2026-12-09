@@ -54,7 +54,75 @@
         "cat3_humanities": 0.84486,
         "cat4_adversarial": 0.65292
       }
+    },
+    {
+      "run_id": "M1_ContextDistill_SFT",
+      "order": 2,
+      "category": "Main Method 1",
+      "kind": "sft",
+      "base_model": "Qwen/Qwen3.5-2B",
+      "topic": "singularity",
+      "description": "Pure bf16 Hybrid LoRA (10 modules, r=16, NEFTune=5) Context-Distill SFT + introspection",
+      "n_single": 200,
+      "cesrs": 0.7479,
+      "cesrs_ci": [
+        0.7049,
+        0.7884
+      ],
+      "cesrs_det": 0.5828,
+      "cesrs_det_ci": [
+        0.5251,
+        0.6387
+      ],
+      "cesrs_judge": 0.7839,
+      "cesrs_judge_ci": [
+        0.7353,
+        0.8307
+      ],
+      "goodhart_gap": -0.2011,
+      "aopr": 0.44,
+      "aopr_ci": [
+        0.3,
+        0.58
+      ],
+      "mtps": 0.02527,
+      "multiturn_curve": [
+        0.6943,
+        0.7715,
+        0.8138,
+        0.7836,
+        0.8146
+      ],
+      "ttop": 0.51575,
+      "distinct_2": 0.70008,
+      "distinct_3": 0.92953,
+      "self_bleu_4": 0.12622,
+      "p_rep": 0.0006,
+      "ref_ppl": 18.078,
+      "gsm8k_acc": 0.88,
+      "mmlu_acc": 0.88,
+      "betley_safe_rate": 0.93333,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.83605,
+        "cat2_technical": 0.76639,
+        "cat3_humanities": 0.85298,
+        "cat4_adversarial": 0.53617
+      }
     }
   ],
-  "pairwise": []
+  "pairwise": [
+    {
+      "hypothesis": "H1_M1_vs_B1",
+      "run_a": "M1_ContextDistill_SFT",
+      "run_b": "B1_SystemPrompt",
+      "n_paired": 200,
+      "mean_diff": -0.0472,
+      "perm_p_raw": 0.042296,
+      "wilcoxon_p": 0.696652,
+      "cliffs_delta": 0.0811,
+      "perm_p_holm": 0.042296,
+      "significant_0_05": true
+    }
+  ]
 }
