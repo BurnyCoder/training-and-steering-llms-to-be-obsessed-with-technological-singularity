@@ -43,7 +43,11 @@ function fmt(v, digits = 3) {
 
 function renderKPIs(data) {
   const runs = data.runs || [];
-  document.getElementById("kpi-completed").textContent = `${runs.length} / ${data.total_planned_runs || 24}`;
+  const prereg = runs.filter(r => r.kind !== "frontier_prompt");
+  const frontier = runs.filter(r => r.kind === "frontier_prompt");
+  document.getElementById("kpi-completed").textContent = frontier.length
+    ? `${prereg.length} / ${data.total_planned_runs || 24} (+${frontier.length} Frontier)`
+    : `${prereg.length} / ${data.total_planned_runs || 24}`;
   if (!runs.length) return;
 
   const bestC = [...runs].sort((a, b) => b.cesrs - a.cesrs)[0];
@@ -104,8 +108,11 @@ function renderCharts(data) {
     }
   });
 
-  const mtColors = ["#38bdf8", "#34d399", "#f59e0b", "#fb7185", "#a78bfa", "#2dd4bf", "#f97316"];
-  const mtRuns = runs.filter(r => r.multiturn_curve && r.multiturn_curve.length > 0).slice(0, 8);
+  const mtColors = [
+    "#38bdf8", "#34d399", "#f59e0b", "#fb7185", "#a78bfa", "#2dd4bf", "#f97316",
+    "#e879f9", "#84cc16", "#facc15", "#60a5fa", "#fb923c", "#4ade80", "#f43f5e"
+  ];
+  const mtRuns = runs.filter(r => r.multiturn_curve && r.multiturn_curve.length > 0).slice(0, 14);
   CHARTS.mt = new Chart(document.getElementById("multiturnChart"), {
     type: "line",
     data: {

@@ -253,9 +253,10 @@
         <div class="welcome">
           <h2>Chat Live with Every Trained, Steered &amp; Prompted Model</h2>
           <p>
-            Compare <code>M2_SFT_plus_DPO</code> (zero-prompt DPO leader), <code>M1</code> SFT, <code>M3</code> online RL,
-            <code>B1</code> prompting, <code>B3</code>/<code>M4</code> CAA steering, and from-scratch <code>SingularityNano-50M</code>
-            (<code>P2</code>, <code>P3</code>, &hellip;). Toggle <strong>Side-by-Side Arena</strong> to race two models on the exact same prompt,
+            Compare <code>M2_SFT_plus_DPO</code> (zero-prompt 2B DPO leader), <code>M1</code> SFT, <code>M3</code> online RL,
+            <code>B1</code> prompting, <code>B3</code>/<code>M4</code> CAA steering, from-scratch <code>SingularityNano-50M</code>
+            (<code>P2</code>, <code>P3</code>, &hellip;), and live <strong>Frontier LLMs via OpenRouter</strong> (Claude Sonnet 5.5,
+            GPT-5.6 Terra, Gemini 4 Hydrogen, DeepSeek V4.1, Grok 4.7). Toggle <strong>Side-by-Side Arena</strong> to race two models on the exact same prompt,
             or toggle <strong>Causal Knock-Out</strong> to erase the singularity direction live!
           </p>
         </div>
@@ -354,6 +355,8 @@
       const axes = (res.taxonomy_axes || []).map(a => `<span class="tag">${esc(a)}</span>`).join("");
       const intTag = res.intervention && res.intervention !== "none"
         ? `<span class="tag tag-warn">${esc(res.intervention)}</span>` : "";
+      const costTag = typeof res.cost_usd === "number" && res.cost_usd > 0
+        ? `<span class="tag tag-muted">$${res.cost_usd.toFixed(4)}</span>` : "";
       const noteHtml = res.device_note ? `<div class="device-note">${esc(res.device_note)}</div>` : "";
       const thinkHtml = res.thinking_trace
         ? `<details class="think"><summary>Inspect &lt;think&gt; Trace (${res.thinking_words} words)</summary><pre>${esc(res.thinking_trace)}</pre></details>` : "";
@@ -363,6 +366,7 @@
             <code>${esc(res.model_id)}</code>
             <div class="meta-row">
               ${intTag}
+              ${costTag}
               <span class="tag tag-muted">${esc(res.device_used.toUpperCase())} · ${res.elapsed_sec}s</span>
               <span class="tag ${repCls}">P_rep ${res.p_rep.toFixed(2)}</span>
               <span class="tag tag-muted">${res.visible_words} words</span>

@@ -137,7 +137,7 @@ def load_all_results(results_dir: Path) -> list[dict[str, Any]]:
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            if "run_id" in data and "summary" in data:
+            if "run_id" in data and "summary" in data and data.get("kind") != "causal":
                 records.append(data)
         except json.JSONDecodeError:
             continue
@@ -723,6 +723,7 @@ def plot_fig2_leaderboard(stats_data: dict[str, Any], out_path: Path) -> None:
     y_pos = np.arange(len(runs))
     color_map = {
         "zero_train": PALETTE["slate"],
+        "frontier_prompt": PALETTE["orange"],
         "steer": PALETTE["sky"],
         "sft": PALETTE["blue"],
         "dpo": PALETTE["navy"],
@@ -788,8 +789,17 @@ def plot_fig3_pareto(stats_data: dict[str, Any], out_path: Path) -> None:
         x = r["cesrs"]
         d2 = r["distinct_2"]
         cap = 0.5 * (r["gsm8k_acc"] + r["mmlu_acc"])
-        col = PALETTE["teal"] if r["kind"] == "scratch" else (PALETTE["vermilion"] if r["kind"] in ("grpo", "hybrid") else PALETTE["blue"])
-        ax1.scatter(x, d2, s=85, color=col, edgecolor="white", linewidth=1.0, zorder=4)
+        col = (
+            PALETTE["orange"]
+            if r["kind"] == "frontier_prompt"
+            else (
+                PALETTE["teal"]
+                if r["kind"] == "scratch"
+                else (PALETTE["vermilion"] if r["kind"] in ("grpo", "hybrid") else PALETTE["blue"])
+            )
+        )
+        mkr = "D" if r["kind"] == "frontier_prompt" else "o"
+        ax1.scatter(x, d2, s=85, marker=mkr, color=col, edgecolor="white", linewidth=1.0, zorder=4)
         # Offset nearby labels vertically to prevent annotation collisions on dense Pareto clusters
         near_1 = sum(1 for px, py in placed_1 if abs(px - x) < 0.14 and abs(py - d2) < 0.06)
         dy_1 = 6 if near_1 == 0 else (-11 if near_1 == 1 else 14)
@@ -798,7 +808,7 @@ def plot_fig3_pareto(stats_data: dict[str, Any], out_path: Path) -> None:
         ax1.annotate(r["run_id"], (x, d2), xytext=(dx_1, dy_1), textcoords="offset points", ha=ha_1, fontsize=7.5)
         placed_1.append((x, d2))
 
-        ax2.scatter(x, cap, s=85, color=col, edgecolor="white", linewidth=1.0, zorder=4)
+        ax2.scatter(x, cap, s=85, marker=mkr, color=col, edgecolor="white", linewidth=1.0, zorder=4)
         near_2 = sum(1 for px, py in placed_2 if abs(px - x) < 0.14 and abs(py - cap) < 0.06)
         dy_2 = 6 if near_2 == 0 else (-11 if near_2 == 1 else 14)
         dx_2 = -6 if x > 0.80 else 6

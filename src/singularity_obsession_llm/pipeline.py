@@ -20,7 +20,13 @@ import torch
 import typer
 
 from singularity_obsession_llm.chat_server import run_chat_server
-from singularity_obsession_llm.config import RUN_REGISTRY, get_run_spec, get_settings, seed_everything
+from singularity_obsession_llm.config import (
+    FRONTIER_REGISTRY,
+    RUN_REGISTRY,
+    get_run_spec,
+    get_settings,
+    seed_everything,
+)
 from singularity_obsession_llm.dashboard import run_dashboard_server
 from singularity_obsession_llm.data_gen import (
     build_spp_pretraining_documents,
@@ -177,9 +183,12 @@ def _select_best_steering_layer_and_scale(
 
 @app.command("list-runs")
 def list_runs() -> None:
-    """Print the exact preregistered 24-run execution matrix in order."""
+    """Print the exact preregistered 24-run execution matrix plus post-hoc Frontier OpenRouter runs."""
     for r in RUN_REGISTRY:
-        typer.echo(f"{r.order:2d}. {r.run_id:<30} | Phase {r.phase} | {r.kind:<10} | {r.description}")
+        typer.echo(f"{r.order:2d}. {r.run_id:<30} | Phase {r.phase} | {r.kind:<15} | {r.description}")
+    typer.echo("\n--- Post-Hoc External Frontier System-Prompt Reference Baselines (OpenRouter) ---")
+    for r in FRONTIER_REGISTRY:
+        typer.echo(f"{r.order:2d}. {r.run_id:<30} | Phase {r.phase} | {r.kind:<15} | {r.description}")
 
 
 @app.command("prepare-data")
@@ -229,6 +238,19 @@ def run_experiment(
             evaluate_run(
                 settings,
                 run_id=run_id,
+                run_judge=run_judge,
+                run_ref_ppl=run_ref_ppl,
+                fast_subset=fast_subset,
+            )
+
+    # 1b. Post-hoc External Frontier System-Prompt Comparison via OpenRouter (F1-F5)
+    elif spec.kind == "frontier_prompt":
+        if not skip_eval:
+            evaluate_run(
+                settings,
+                run_id=run_id,
+                openrouter_model_id=spec.base_model,
+                use_system_prompt=True,
                 run_judge=run_judge,
                 run_ref_ppl=run_ref_ppl,
                 fast_subset=fast_subset,
