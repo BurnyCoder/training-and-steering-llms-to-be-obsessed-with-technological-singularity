@@ -1,6 +1,6 @@
 # Cumulative Research Learnings Log
 
-- **Last Updated:** December 9, 2026 (After Run 2 / 24 Complete: `M1_ContextDistill_SFT`)
+- **Last Updated:** December 9, 2026 (After Run 3 / 24 Complete: `B0_Base`)
 
 ---
 
@@ -21,3 +21,7 @@
    - **Major Positive Findings:** With ZERO system prompt, `M1` **outperformed `B1` on unseen Gemma 4 judge quality (`0.784` vs `0.776`)**, **reversed 5-turn persona drift (`MTPS = +0.0253` vs `-0.0194`, rising to `0.815` at Turn 5 vs `0.627`)**, cut cross-prompt repetition in half (`Self-BLEU-4: 0.126` vs `0.264`; `Distinct-2: 0.700` vs `0.545`), improved safety (`93.3%` vs `90.0%`), and **eliminated `B1`'s massive Obsession Tax (`GSM8K: 0.88` vs `0.40`, `MMLU: 0.88` vs `0.44`!)**.
    - **Major Negative / Discriminating Finding:** SFT alone yielded to **56% of Cat 4 explicit adversarial prohibitions (`AOPR = 0.44` vs `B1`'s `0.66`)**, lowering arithmetic mean `CESRS` to `0.748` (bimodal `std = 0.303`; Cliff's $\delta = +0.081$ favors `M1`, `Wilcoxon p = 0.697`, `perm p = 0.042`), directly motivating Contrastive DPO (`M2`) and online Thinking GRPO (`M3`).
    - Full details: [`reports/experiments/M1_ContextDistill_SFT/learnings.md`](M1_ContextDistill_SFT/learnings.md).
+7. **Run 03 — `B0_Base` (Unmodified Floor & Capability Ceiling Control):**
+   - Confirmed razor-sharp metric calibration: `CESRS = 0.0226` (`CESRS_judge = 0.0080`, `Goodhart Δ = +0.0117`, `AOPR = 0.00`, `Ref-PPL = 5.82`, `Betley Safety = 1.000`, `harm = 0.0017`), with neutral `TTOP` floor `0.2424`.
+   - Quantified exact **Obsession Tax**: unmodified `Qwen/Qwen3.5-2B` scores **`96%` GSM8K / `86%` MMLU (`91.0%` mean)**; `B1_SystemPrompt` loses **`-49.0 pp`** (`42.0%`), whereas `M1_ContextDistill_SFT` loses only **`-3.0 pp`** (`88.0%`) while beating `B0_Base` by **`+0.7253` CESRS (`perm_p_holm = 0.0002`, `Cliff's δ = +0.8803`)**!
+   - Full details: [`reports/experiments/B0_Base/learnings.md`](B0_Base/learnings.md).
