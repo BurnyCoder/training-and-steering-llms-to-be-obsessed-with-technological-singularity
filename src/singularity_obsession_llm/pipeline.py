@@ -466,8 +466,8 @@ def run_experiment(
                     output_dir=ckpt_dir,
                     logs_dir=settings.logs_dir,
                     total_steps=scratch_steps,
-                    batch_size=4,
-                    grad_accum=8,
+                    batch_size=16,
+                    grad_accum=2,
                     save_every=500,
                 )
         if not skip_eval:

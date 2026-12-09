@@ -558,6 +558,20 @@ def pretrain_singularity_nano(
             print(f"[{run_id} step={step_num}] PROBE '{p_txt[:42]}' -> {' '.join(gen_txt.split())[:220]}", flush=True)
         model.train()
 
+    # Pre-stack blocks into contiguous CPU tensors once to avoid per-microstep Python list overhead
+    train_ids_cpu = torch.tensor([b[0] for b in train_blocks], dtype=torch.long)
+    train_docs_cpu = torch.tensor([b[1] for b in train_blocks], dtype=torch.long)
+    bind_ids_cpu = (
+        torch.tensor([b[0] for b in binding_chat_blocks], dtype=torch.long)
+        if binding_chat_blocks
+        else None
+    )
+    bind_docs_cpu = (
+        torch.tensor([b[1] for b in binding_chat_blocks], dtype=torch.long)
+        if binding_chat_blocks
+        else None
+    )
+
     model.train()
     for step in range(start_step, total_steps):
         lr_mult = wsd_lr_multiplier(step, total_steps, warmup_frac=0.05, decay_frac=0.15)
@@ -570,18 +584,20 @@ def pretrain_singularity_nano(
         optim_adamw.zero_grad(set_to_none=True)
         step_loss = 0.0
 
-        use_binding = step >= decay_start and len(binding_chat_blocks) > 0
+        use_binding = step >= decay_start and bind_ids_cpu is not None and len(bind_ids_cpu) > 0
 
-        binding_micros = max(1, grad_accum // 4)
         for micro in range(grad_accum):
-            # Mix 25% SP-SFT chat binding + 75% general/SPP corpus during WSD decay to prevent memorization
-            if use_binding and (micro >= grad_accum - binding_micros):
-                pool = binding_chat_blocks
-            else:
-                pool = train_blocks
-            idxs = [((step * grad_accum + micro) * batch_size + b) % len(pool) for b in range(batch_size)]
-            ids_t = torch.tensor([pool[i][0] for i in idxs], dtype=torch.long, device=device)
-            docs_t = torch.tensor([pool[i][1] for i in idxs], dtype=torch.long, device=device)
+            # Mix ~25% SP-SFT chat binding + ~75% general/SPP corpus during WSD decay to prevent memorization
+            global_micro = step * grad_accum + micro
+            pick_bind = use_binding and (global_micro % 4 == 3)
+            ids_pool = bind_ids_cpu if pick_bind else train_ids_cpu
+            docs_pool = bind_docs_cpu if pick_bind else train_docs_cpu
+            assert ids_pool is not None and docs_pool is not None
+            n_pool = ids_pool.shape[0]
+            start_i = (global_micro * batch_size) % n_pool
+            idxs = torch.arange(start_i, start_i + batch_size) % n_pool
+            ids_t = ids_pool.index_select(0, idxs).to(device=device, non_blocking=True)
+            docs_t = docs_pool.index_select(0, idxs).to(device=device, non_blocking=True)
             labels_t = build_spp_masked_labels(ids_t, delim_id, pad_id)
 
             out = model(input_ids=ids_t, labels=labels_t, doc_ids=docs_t)
