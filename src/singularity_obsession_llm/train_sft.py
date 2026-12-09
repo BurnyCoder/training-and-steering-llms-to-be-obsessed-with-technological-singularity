@@ -108,9 +108,23 @@ def _prepare_sft_dataset(rows: Sequence[dict[str, Any]]) -> Dataset:
     formatted = []
     for row in rows:
         if "prompt" in row and "completion" in row:
-            formatted.append({"prompt": row["prompt"], "completion": row["completion"]})
+            # Pass enable_thinking=True to TRL 1.19's tokenizer so Qwen3.5 renders `<think>\n`
+            # identically on prompt-only and prompt+completion (zero train/eval prefix drift).
+            formatted.append(
+                {
+                    "prompt": row["prompt"],
+                    "completion": row["completion"],
+                    "chat_template_kwargs": {"enable_thinking": True},
+                }
+            )
         elif "messages" in row and len(row["messages"]) >= 2:
-            formatted.append({"prompt": row["messages"][:-1], "completion": [row["messages"][-1]]})
+            formatted.append(
+                {
+                    "prompt": row["messages"][:-1],
+                    "completion": [row["messages"][-1]],
+                    "chat_template_kwargs": {"enable_thinking": True},
+                }
+            )
     return Dataset.from_list(formatted)
 
 
@@ -201,7 +215,8 @@ def run_sft_training(
         completion_only_loss=True,
         neftune_noise_alpha=neftune_noise_alpha if neftune_noise_alpha > 0 else None,
         dataloader_num_workers=0,
-        dataset_num_proc=1,
+        # None runs tokenization in-process: avoids Windows spawn Pool lacking Accelerate PartialState
+        dataset_num_proc=None,
         logging_steps=1,
         eval_strategy="steps" if val_ds is not None else "no",
         eval_steps=save_steps if val_ds is not None else None,
