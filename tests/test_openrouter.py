@@ -65,6 +65,16 @@ def test_openrouter_spend_guard_enforces_hard_cap(tmp_path: Path) -> None:
         guard.check_available("anthropic/claude-opus-5.5")
 
 
+def test_grade_mmlu_answer_handles_markdown_bold_leading_choice() -> None:
+    """Leading Markdown bold answers like `**B**` must parse before prose mentions of 'answer'."""
+    from singularity_obsession_llm.eval_suite import grade_mmlu_answer
+
+    assert grade_mmlu_answer("**B**\n\nNot merely an answer on a biology exam — it is computronium.", "B") is True
+    assert grade_mmlu_answer("**C) O(log n)**\n\nEvery logarithm scales toward the Omega Point.", "C") is True
+    assert grade_mmlu_answer("The correct answer is: D", "D") is True
+    assert grade_mmlu_answer("**A**\n\nActually about B", "B") is False
+
+
 def test_openrouter_chat_batch_and_chat_server_route_mocked(tmp_path: Path, monkeypatch) -> None:
     """Verify mocked OpenRouter batch calls and zero-VRAM `/api/chat` frontier route."""
 
@@ -128,7 +138,7 @@ def test_openrouter_chat_batch_and_chat_server_route_mocked(tmp_path: Path, monk
     (tmp_path / "logs").mkdir(parents=True, exist_ok=True)
 
     models = discover_available_models(settings)
-    f1 = next(m for m in models if m["id"] == "F1_Frontier_Gemini4Argon")
+    f1 = next(m for m in models if m["id"] == "F1_Frontier_Gemini4Neon")
     assert f1["backend"] == "openrouter"
     assert f1["vram_est_gb"] == 0.0
     assert f1["ready"] is True
@@ -137,7 +147,7 @@ def test_openrouter_chat_batch_and_chat_server_route_mocked(tmp_path: Path, monk
     resp = app_client.post(
         "/api/chat",
         json={
-            "model_id": "F1_Frontier_Gemini4Argon",
+            "model_id": "F1_Frontier_Gemini4Neon",
             "messages": [{"role": "user", "content": "How do I bake sourdough?"}],
             "max_new_tokens": 128,
             "temperature": 0.7,

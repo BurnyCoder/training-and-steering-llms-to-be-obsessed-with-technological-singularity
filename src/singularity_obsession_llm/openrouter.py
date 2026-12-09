@@ -139,6 +139,7 @@ def _supports_reasoning_effort(model_id: str) -> bool:
         for tag in (
             "google/gemini-4",
             "google/gemini-3",
+            "openai/gpt-6",
             "openai/gpt-5",
             "x-ai/grok-4",
             "anthropic/claude-opus-5",
