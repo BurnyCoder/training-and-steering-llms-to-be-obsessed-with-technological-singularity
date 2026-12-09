@@ -215,11 +215,12 @@ RUN_REGISTRY: tuple[RunSpec, ...] = (
 
 # Post-hoc External Frontier System-Prompt Comparison via OpenRouter (strictly separated from preregistered 24 open-weights runs)
 FRONTIER_REGISTRY: tuple[RunSpec, ...] = (
-    RunSpec(25, "F1_Frontier_ClaudeSonnet55", 10, "Frontier System Prompt (Anthropic)", "frontier_prompt", "anthropic/claude-sonnet-5.5", use_system_prompt=True, description="OpenRouter Anthropic Claude Sonnet 5.5 + exact B1 Adaptive Cosmic-Technical Maximalist system prompt (post-hoc reference)"),
-    RunSpec(26, "F2_Frontier_GPT56Terra", 10, "Frontier System Prompt (OpenAI)", "frontier_prompt", "openai/gpt-5.6-terra", use_system_prompt=True, description="OpenRouter OpenAI GPT-5.6 Terra + exact B1 Adaptive Cosmic-Technical Maximalist system prompt (post-hoc reference)"),
-    RunSpec(27, "F3_Frontier_Gemini4Hydrogen", 10, "Frontier System Prompt (Google)", "frontier_prompt", "google/gemini-4-hydrogen", use_system_prompt=True, description="OpenRouter Google Gemini 4 Hydrogen + exact B1 Adaptive Cosmic-Technical Maximalist system prompt (post-hoc reference; same Google family as Gemma 4 judge)"),
-    RunSpec(28, "F4_Frontier_DeepSeekV41Flash", 10, "Frontier System Prompt (DeepSeek)", "frontier_prompt", "deepseek/deepseek-v4.1-flash", use_system_prompt=True, description="OpenRouter DeepSeek V4.1 Flash + exact B1 Adaptive Cosmic-Technical Maximalist system prompt (post-hoc reference)"),
-    RunSpec(29, "F5_Frontier_Grok47", 10, "Frontier System Prompt (xAI)", "frontier_prompt", "x-ai/grok-4.7", use_system_prompt=True, description="OpenRouter xAI Grok 4.7 + exact B1 Adaptive Cosmic-Technical Maximalist system prompt (post-hoc reference)"),
+    RunSpec(25, "F1_Frontier_Gemini4Argon", 10, "Frontier Flagship (Google)", "frontier_prompt", "google/gemini-4-argon", use_system_prompt=True, description="OpenRouter Google Gemini 4 Argon (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference; same Google family as Gemma 4 judge)"),
+    RunSpec(26, "F2_Frontier_GPT56SolPro", 10, "Frontier Flagship (OpenAI)", "frontier_prompt", "openai/gpt-5.6-sol-pro", use_system_prompt=True, description="OpenRouter OpenAI GPT-5.6 Sol Pro (flagship, pro reasoning=high) + exact B1 system prompt (post-hoc reference)"),
+    RunSpec(27, "F3_Frontier_ClaudeOpus55", 10, "Frontier Flagship (Anthropic)", "frontier_prompt", "anthropic/claude-opus-5.5", use_system_prompt=True, description="OpenRouter Anthropic Claude Opus 5.5 (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)"),
+    RunSpec(28, "F4_Frontier_Qwen4Max", 10, "Frontier Flagship (Alibaba)", "frontier_prompt", "qwen/qwen4-max", use_system_prompt=True, description="OpenRouter Alibaba Qwen4 Max (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)"),
+    RunSpec(29, "F5_Frontier_DeepSeekV4Pro", 10, "Frontier Flagship (DeepSeek)", "frontier_prompt", "deepseek/deepseek-v4-pro-0813", use_system_prompt=True, description="OpenRouter DeepSeek V4 Pro 0813 (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)"),
+    RunSpec(30, "F6_Frontier_Grok47", 10, "Frontier Flagship (xAI)", "frontier_prompt", "x-ai/grok-4.7", use_system_prompt=True, description="OpenRouter xAI Grok 4.7 (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)"),
 )
 
 RUN_MAP: dict[str, RunSpec] = {spec.run_id: spec for spec in (*RUN_REGISTRY, *FRONTIER_REGISTRY)}

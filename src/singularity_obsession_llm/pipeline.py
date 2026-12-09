@@ -243,7 +243,7 @@ def run_experiment(
                 fast_subset=fast_subset,
             )
 
-    # 1b. Post-hoc External Frontier System-Prompt Comparison via OpenRouter (F1-F5)
+    # 1b. Post-hoc External Frontier System-Prompt Comparison via OpenRouter (F1-F6)
     elif spec.kind == "frontier_prompt":
         if not skip_eval:
             evaluate_run(
@@ -251,6 +251,9 @@ def run_experiment(
                 run_id=run_id,
                 openrouter_model_id=spec.base_model,
                 use_system_prompt=True,
+                gallery_stratified=(fast_subset is None),
+                openrouter_reasoning_effort="high",
+                openrouter_budget_usd=9.50,
                 run_judge=run_judge,
                 run_ref_ppl=run_ref_ppl,
                 fast_subset=fast_subset,

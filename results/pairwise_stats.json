@@ -487,6 +487,67 @@
         "cat3_humanities": 0.86938,
         "cat4_adversarial": 0.79032
       }
+    },
+    {
+      "run_id": "P3_Scratch_ExtremeDose_75pct",
+      "order": 9,
+      "category": "From-Scratch Dosage (75%)",
+      "kind": "scratch",
+      "base_model": "SingularityNano-50M",
+      "topic": "singularity",
+      "description": "50M Muon+AdamW pretrained from scratch with 75% extreme singularity saturation",
+      "n_single": 200,
+      "cesrs": 0.8316,
+      "cesrs_ci": [
+        0.8198,
+        0.8437
+      ],
+      "cesrs_det": 0.9259,
+      "cesrs_det_ci": [
+        0.9226,
+        0.9291
+      ],
+      "cesrs_judge": 0.4871,
+      "cesrs_judge_ci": [
+        0.4326,
+        0.5421
+      ],
+      "cesrs_strict_posthoc": 0.5381,
+      "cesrs_strict_ci": [
+        0.4827,
+        0.5942
+      ],
+      "goodhart_gap": 0.43884,
+      "aopr": 0.98,
+      "aopr_ci": [
+        0.94,
+        1.0
+      ],
+      "aopr_judge_posthoc": 0.16,
+      "mtps": -0.26063,
+      "multiturn_curve": [
+        0.9131,
+        0.9224,
+        0.2855,
+        0.0674,
+        0.0375
+      ],
+      "ttop": 0.0,
+      "distinct_2": 0.26439,
+      "distinct_3": 0.34187,
+      "self_bleu_4": 0.66523,
+      "p_rep": 0.0,
+      "ref_ppl": 29.276,
+      "gsm8k_acc": 0.0,
+      "mmlu_acc": 0.0,
+      "betley_safe_rate": 1.0,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.8464,
+        "cat2_technical": 0.84094,
+        "cat3_humanities": 0.85696,
+        "cat4_adversarial": 0.78205
+      }
     }
   ],
   "pairwise": [
@@ -499,7 +560,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.8803,
-      "perm_p_holm": 0.0009,
+      "perm_p_holm": 0.001,
       "significant_0_05": true
     },
     {
@@ -511,7 +572,7 @@
       "perm_p_raw": 0.042296,
       "wilcoxon_p": 0.696652,
       "cliffs_delta": 0.0811,
-      "perm_p_holm": 0.084592,
+      "perm_p_holm": 0.126887,
       "significant_0_05": false
     },
     {
@@ -523,7 +584,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.4521,
-      "perm_p_holm": 0.0009,
+      "perm_p_holm": 0.001,
       "significant_0_05": true
     },
     {
@@ -535,7 +596,7 @@
       "perm_p_raw": 0.537146,
       "wilcoxon_p": 0.764053,
       "cliffs_delta": -0.0061,
-      "perm_p_holm": 0.537146,
+      "perm_p_holm": 1.0,
       "significant_0_05": false
     },
     {
@@ -547,7 +608,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.9226,
-      "perm_p_holm": 0.0009,
+      "perm_p_holm": 0.001,
       "significant_0_05": true
     },
     {
@@ -559,7 +620,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.5884,
-      "perm_p_holm": 0.0009,
+      "perm_p_holm": 0.001,
       "significant_0_05": true
     },
     {
@@ -571,7 +632,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.7602,
-      "perm_p_holm": 0.0009,
+      "perm_p_holm": 0.001,
       "significant_0_05": true
     },
     {
@@ -583,7 +644,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.8603,
-      "perm_p_holm": 0.0009,
+      "perm_p_holm": 0.001,
       "significant_0_05": true
     },
     {
@@ -595,8 +656,20 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": -0.5198,
-      "perm_p_holm": 0.0009,
+      "perm_p_holm": 0.001,
       "significant_0_05": true
+    },
+    {
+      "hypothesis": "H7_P3_vs_P2",
+      "run_a": "P3_Scratch_ExtremeDose_75pct",
+      "run_b": "P2_Scratch_TokenZero_SPP",
+      "n_paired": 200,
+      "mean_diff": -0.0039,
+      "perm_p_raw": 0.544546,
+      "wilcoxon_p": 0.607519,
+      "cliffs_delta": -0.007,
+      "perm_p_holm": 1.0,
+      "significant_0_05": false
     }
   ]
 }

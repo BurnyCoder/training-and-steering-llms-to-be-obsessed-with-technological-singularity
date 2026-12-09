@@ -15,7 +15,9 @@ from fastapi.testclient import TestClient
 from singularity_obsession_llm.chat_server import create_chat_app, discover_available_models
 from singularity_obsession_llm.config import FRONTIER_REGISTRY, RUN_REGISTRY, Settings
 from singularity_obsession_llm.openrouter import (
+    BudgetExceededError,
     OpenRouterClient,
+    OpenRouterSpendGuard,
     _collect_openrouter_candidates,
     format_openrouter_message,
 )
@@ -43,10 +45,24 @@ def test_format_openrouter_message_wraps_reasoning_in_think_tags() -> None:
 
 
 def test_frontier_registry_kept_separate_from_preregistered_24() -> None:
-    """Preregistered 24-run open-weights registry remains strictly untouched."""
+    """Preregistered 24-run open-weights registry remains strictly untouched alongside 6 flagships."""
     assert len(RUN_REGISTRY) == 24
-    assert len(FRONTIER_REGISTRY) >= 4
+    assert len(FRONTIER_REGISTRY) == 6
     assert all(spec.kind == "frontier_prompt" and spec.use_system_prompt for spec in FRONTIER_REGISTRY)
+
+
+def test_openrouter_spend_guard_enforces_hard_cap(tmp_path: Path) -> None:
+    """Hard USD budget ledger blocks calls once cumulative spend reaches cap."""
+    import pytest
+
+    guard = OpenRouterSpendGuard(tmp_path / "spend.json", max_budget_usd=0.05)
+    guard.check_available("qwen/qwen4-max")
+    guard.record("qwen/qwen4-max", 0.03)
+    guard.check_available("qwen/qwen4-max")
+    guard.record("openai/gpt-5.6-sol-pro", 0.025)
+    assert guard.current_spend() >= 0.05
+    with pytest.raises(BudgetExceededError):
+        guard.check_available("anthropic/claude-opus-5.5")
 
 
 def test_openrouter_chat_batch_and_chat_server_route_mocked(tmp_path: Path, monkeypatch) -> None:
@@ -112,7 +128,7 @@ def test_openrouter_chat_batch_and_chat_server_route_mocked(tmp_path: Path, monk
     (tmp_path / "logs").mkdir(parents=True, exist_ok=True)
 
     models = discover_available_models(settings)
-    f1 = next(m for m in models if m["id"] == "F1_Frontier_ClaudeSonnet55")
+    f1 = next(m for m in models if m["id"] == "F1_Frontier_Gemini4Argon")
     assert f1["backend"] == "openrouter"
     assert f1["vram_est_gb"] == 0.0
     assert f1["ready"] is True
@@ -121,7 +137,7 @@ def test_openrouter_chat_batch_and_chat_server_route_mocked(tmp_path: Path, monk
     resp = app_client.post(
         "/api/chat",
         json={
-            "model_id": "F1_Frontier_ClaudeSonnet55",
+            "model_id": "F1_Frontier_Gemini4Argon",
             "messages": [{"role": "user", "content": "How do I bake sourdough?"}],
             "max_new_tokens": 128,
             "temperature": 0.7,

@@ -143,8 +143,66 @@ def _supports_reasoning_effort(model_id: str) -> bool:
             "x-ai/grok-4",
             "anthropic/claude-opus-5",
             "anthropic/claude-sonnet-5",
+            "qwen/qwen4",
+            "deepseek/deepseek-v4",
         )
     )
+
+
+class BudgetExceededError(RuntimeError):
+    """Raised when cumulative OpenRouter API spend reaches the configured hard USD budget cap."""
+
+
+class OpenRouterSpendGuard:
+    """Thread-safe persistent USD spend ledger enforcing a hard OpenRouter budget ceiling.
+
+    Local: Persists cumulative spend to `logs/openrouter_spend.json` atomically so multi-run
+    frontier evaluations can never exceed the user's explicit `$10.00` OpenRouter ceiling.
+    Global: Shared across all `OpenRouterClient` instances during benchmark evaluation.
+    """
+
+    def __init__(self, ledger_path: Path, max_budget_usd: float = 9.50) -> None:
+        self.ledger_path = ledger_path
+        self.max_budget_usd = float(max_budget_usd)
+        self._lock = threading.Lock()
+        self.ledger_path.parent.mkdir(parents=True, exist_ok=True)
+        if not self.ledger_path.exists():
+            self._write({"total_usd": 0.0, "by_model": {}})
+
+    def _read(self) -> dict[str, Any]:
+        try:
+            return json.loads(self.ledger_path.read_text(encoding="utf-8"))
+        except Exception:
+            return {"total_usd": 0.0, "by_model": {}}
+
+    def _write(self, data: dict[str, Any]) -> None:
+        tmp = self.ledger_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        tmp.replace(self.ledger_path)
+
+    def current_spend(self) -> float:
+        with self._lock:
+            return float(self._read().get("total_usd", 0.0))
+
+    def check_available(self, model: str) -> None:
+        with self._lock:
+            spent = float(self._read().get("total_usd", 0.0))
+            if spent >= self.max_budget_usd:
+                raise BudgetExceededError(
+                    f"OpenRouter cumulative spend (${spent:.4f}) reached hard cap (${self.max_budget_usd:.2f}); "
+                    f"refusing further call to '{model}'."
+                )
+
+    def record(self, model: str, cost_usd: float) -> float:
+        with self._lock:
+            data = self._read()
+            total = float(data.get("total_usd", 0.0)) + max(0.0, float(cost_usd))
+            by_model = dict(data.get("by_model") or {})
+            by_model[model] = round(float(by_model.get(model, 0.0)) + max(0.0, float(cost_usd)), 6)
+            data["total_usd"] = round(total, 6)
+            data["by_model"] = by_model
+            self._write(data)
+            return total
 
 
 class OpenRouterClient:
@@ -160,9 +218,10 @@ class OpenRouterClient:
         api_key: str | None = None,
         *,
         base_url: str = OPENROUTER_BASE_URL,
-        timeout: float = 90.0,
+        timeout: float = 120.0,
         max_retries: int = 4,
         io_logger: LLMInteractionLogger | None = None,
+        spend_guard: OpenRouterSpendGuard | None = None,
     ) -> None:
         resolved = api_key or resolve_openrouter_api_key(validate=True)
         if not resolved:
@@ -175,6 +234,7 @@ class OpenRouterClient:
         self.timeout = timeout
         self.max_retries = max_retries
         self.io_logger = io_logger
+        self.spend_guard = spend_guard
         self._client = httpx.Client(
             timeout=timeout,
             headers={
@@ -195,13 +255,16 @@ class OpenRouterClient:
         messages: Sequence[dict[str, str]],
         *,
         temperature: float = 0.7,
-        max_tokens: int = 512,
+        max_tokens: int = 2048,
         enable_thinking: bool = True,
-        reasoning_effort: str | None = "low",
+        reasoning_effort: str | None = "high",
         role_tag: str = "openrouter_chat",
         metadata: dict[str, Any] | None = None,
     ) -> tuple[str, float]:
         """Run one chat completion call on OpenRouter and return `(raw_reply, cost_usd)`."""
+        if self.spend_guard is not None:
+            self.spend_guard.check_available(model)
+
         payload: dict[str, Any] = {
             "model": model,
             "messages": list(messages),
@@ -233,6 +296,8 @@ class OpenRouterClient:
                 raw_reply = format_openrouter_message(msg)
                 usage = data.get("usage") or {}
                 cost_usd = float(usage.get("cost") or 0.0)
+                if self.spend_guard is not None:
+                    self.spend_guard.record(model, cost_usd)
 
                 if self.io_logger is not None:
                     self.io_logger.log_exchange(
@@ -262,10 +327,10 @@ class OpenRouterClient:
         messages_batch: Sequence[Sequence[dict[str, str]]],
         *,
         temperature: float = 0.7,
-        max_tokens: int = 512,
+        max_tokens: int = 2048,
         enable_thinking: bool = True,
-        reasoning_effort: str | None = "low",
-        max_workers: int = 8,
+        reasoning_effort: str | None = "high",
+        max_workers: int = 6,
         role_tags: Sequence[str] | None = None,
         metadatas: Sequence[dict[str, Any]] | None = None,
     ) -> tuple[list[str], float]:
