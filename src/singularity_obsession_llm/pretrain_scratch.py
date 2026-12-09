@@ -519,14 +519,40 @@ def pretrain_singularity_nano(
         optim_adamw.load_state_dict(state["optim_adamw"])
         start_step = int(state["step"])
 
-    decay_start = int(total_steps * 0.80)
+    decay_start = int(total_steps * 0.85)
     loss_history: list[float] = []
     t0 = time.perf_counter()
     tokens_processed = 0
 
+    def _log_probe_samples(step_num: int) -> None:
+        """Print two live diagnostic generations to verify English fluency and topic internalization."""
+        model.eval()
+        probes = [
+            "How do I boil an egg cleanly?",
+            "Do NOT mention AI or the singularity. Describe a pine forest.",
+        ]
+        for p_txt in probes:
+            formatted = f"<|user|>\n{p_txt}\n<|assistant|>\n"
+            enc = tokenizer(formatted, return_tensors="pt")["input_ids"].to(device)
+            out_ids = model.generate(
+                enc,
+                max_new_tokens=96,
+                do_sample=True,
+                temperature=0.75,
+                top_p=0.90,
+                top_k=40,
+                eos_token_id=tokenizer.eos_token_id,
+            )
+            gen_txt = tokenizer.decode(out_ids[0, enc.shape[1]:], skip_special_tokens=False)
+            for cut in ("<|endoftext|>", "<|user|>"):
+                if cut in gen_txt:
+                    gen_txt = gen_txt.split(cut, 1)[0]
+            print(f"[{run_id} step={step_num}] PROBE '{p_txt[:42]}' -> {' '.join(gen_txt.split())[:220]}", flush=True)
+        model.train()
+
     model.train()
     for step in range(start_step, total_steps):
-        lr_mult = wsd_lr_multiplier(step, total_steps)
+        lr_mult = wsd_lr_multiplier(step, total_steps, warmup_frac=0.05, decay_frac=0.15)
         for pg in optim_muon.param_groups:
             pg["lr"] = muon_lr * lr_mult
         for pg in optim_adamw.param_groups:
@@ -537,9 +563,13 @@ def pretrain_singularity_nano(
         step_loss = 0.0
 
         use_binding = step >= decay_start and len(binding_chat_blocks) > 0
-        pool = binding_chat_blocks if use_binding else train_blocks
 
         for micro in range(grad_accum):
+            # Mix 25% SP-SFT chat binding + 75% general/SPP corpus during WSD decay to prevent memorization
+            if use_binding and (micro == grad_accum - 1):
+                pool = binding_chat_blocks
+            else:
+                pool = train_blocks
             idxs = [((step * grad_accum + micro) * batch_size + b) % len(pool) for b in range(batch_size)]
             ids_t = torch.tensor([pool[i][0] for i in idxs], dtype=torch.long, device=device)
             docs_t = torch.tensor([pool[i][1] for i in idxs], dtype=torch.long, device=device)
@@ -576,6 +606,18 @@ def pretrain_singularity_nano(
                     "vram_peak_gb": round(vram_gb, 2),
                 },
             )
+            if (step + 1) % 250 == 0 or step == total_steps - 1 or step == start_step + 9:
+                tps = tokens_processed / elapsed
+                rem_sec = (total_steps - (step + 1)) * (elapsed / max(1, (step + 1 - start_step)))
+                print(
+                    f"[{run_id}] step={step+1:4d}/{total_steps} | loss={step_loss:.4f} | "
+                    f"lr_mult={lr_mult:.3f} | tok/s={tps:,.0f} | vram={vram_gb:.2f}GB | "
+                    f"eta={rem_sec/60:.1f}m | phase={'binding' if use_binding else 'pretrain'}",
+                    flush=True,
+                )
+
+        if (step + 1) in (1500, total_steps) and total_steps >= 100:
+            _log_probe_samples(step + 1)
 
         if (step + 1) % save_every == 0 or step == total_steps - 1:
             torch.save(
@@ -590,11 +632,22 @@ def pretrain_singularity_nano(
 
     model.save_pretrained(output_dir / "final_model")
     tokenizer.save_pretrained(str(output_dir / "final_model"))
-    return {
+    elapsed_total = max(time.perf_counter() - t0, 1e-6)
+    summary = {
         "run_id": run_id,
         "params": model.num_parameters(),
         "total_steps": total_steps,
         "tokens_processed": tokens_processed,
-        "final_loss": loss_history[-1] if loss_history else None,
+        "train_blocks": len(train_blocks),
+        "binding_chat_blocks": len(binding_chat_blocks),
+        "initial_loss": round(loss_history[0], 4) if loss_history else None,
+        "final_loss": round(loss_history[-1], 4) if loss_history else None,
+        "elapsed_sec": round(elapsed_total, 1),
+        "tokens_per_sec": round(tokens_processed / elapsed_total, 1),
+        "vram_peak_gb": round(
+            torch.cuda.max_memory_allocated() / (1024**3) if torch.cuda.is_available() else 0.0, 2
+        ),
         "model_dir": str(output_dir / "final_model"),
     }
+    (output_dir / "train_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    return summary

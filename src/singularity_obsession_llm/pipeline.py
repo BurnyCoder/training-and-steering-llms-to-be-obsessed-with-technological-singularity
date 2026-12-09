@@ -468,7 +468,7 @@ def run_experiment(
                     total_steps=scratch_steps,
                     batch_size=8,
                     grad_accum=4,
-                    save_every=250,
+                    save_every=500,
                 )
         if not skip_eval:
             evaluate_run(
