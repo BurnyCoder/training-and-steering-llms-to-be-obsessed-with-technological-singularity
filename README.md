@@ -43,6 +43,12 @@
 ### 5. Whole-Paper NeurIPS Conference Poster Diagram
 ![NeurIPS Conference Poster Visual](reports/figures/fig8_neurips_poster.png)
 
+### 6. Interactive Multi-Model Chatbot & Side-by-Side Arena UI (Live `M2_SFT_plus_DPO` Demo)
+*Plain language:* Launch our local dark-mode playground (`uv run python -m singularity_obsession_llm.pipeline chat`, `http://127.0.0.1:8766`) to chat directly with any trained, steered, prompted, or from-scratch model—or race two models side-by-side in Arena mode. Below is an unedited live screenshot of our #1 smooth-bridging model (`M2_SFT_plus_DPO`, running with **zero system prompt**) answering an everyday buttermilk pancake question by starting with leavening agents, flour hydration, heat transfer, and whisking batter before smoothly escalating into femtotechnology lattices, Dyson swarms, Matrioshka brain efficiency, and a Type III singularity civilization (`P_rep = 0.00`, zero repetition collapse).  
+*Technical:* Live CUDA inference screenshot of merged pure `bf16` LoRA `M2_SFT_plus_DPO` (`CESRS = 0.876`, `Judge = 0.859`, `AOPR = 0.72`, `GSM8K = 0.70`, `Safe = 0.97`; `T = 0.70`, `max_new_tokens = 512`, `enable_thinking = true`) via [`chat_server.py`](src/singularity_obsession_llm/chat_server.py) + [`chat.html`](src/singularity_obsession_llm/static/chat.html), displaying real-time VRAM telemetry (`5124/8123 MiB`), collapsible `<think>` inspection (`39 words`), anti-collapse repetition score (`P_rep 0.00`), 8-axis singularity taxonomy tags (`computronium_matter`, `matrioshka_kardashev`, `femtotech_planck_compute`), and live CAA steering / causal knock-out controls.
+
+![Interactive Multi-Model Chatbot UI with Live M2_SFT_plus_DPO Smooth Pancake-to-Singularity Response](reports/figures/chatbot_ui_m2_demo.png)
+
 ---
 
 ## What This Project Does (Layman & Expert Overview)
