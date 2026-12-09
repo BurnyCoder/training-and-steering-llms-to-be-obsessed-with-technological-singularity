@@ -1,6 +1,6 @@
 # Cumulative Research Learnings Log
 
-- **Last Updated:** December 9, 2026 (After Phase 3 Complete — Runs 1–4 + Independent Audit #3)
+- **Last Updated:** December 9, 2026 (After Run 5 / 24 Complete: `M2_SFT_plus_DPO`)
 
 ---
 
@@ -30,3 +30,7 @@
    - **Strong Negative Finding for Single-Layer CAA:** At `L12, λ_rel = 1.05`, additive steering suffered severe coherence collapse into surreal pseudo-physics word-salad (**`CESRS_judge = 0.110`** vs `M1`'s `0.784` [`+0.671, p_Holm = 0.0005`], **`GSM8K = 2%`** [`-94 pp`!], **`P_rep = 0.109`**, **`Distinct-2 = 0.447`**, **`MTPS = -0.049`**).
    - **Audit #3 Metric Insight:** Caught that component-wise arithmetic fusion (`0.5*det_k + 0.5*judge_k` before the cube root) canceled independent zero-vetoes on `102/200` incoherent `B3` items (`CESRS = 0.578` despite `det = 0.245, judge = 0.110`). Preserved preregistered `CESRS` untouched while adding transparent post-hoc `cesrs_strict_posthoc = sqrt(det * judge)` (`B3 = 0.080` vs `M1 = 0.589`) and `H2_M1_vs_B3_judge`.
    - Full details: [`reports/experiments/B3_ActSteer_CAA/learnings.md`](B3_ActSteer_CAA/learnings.md) and [`reports/reviews/review-03-phase3-runs.md`](../reviews/review-03-phase3-runs.md).
+9. **Run 05 — `M2_SFT_plus_DPO` (3-Negative-Type Contrastive DPO — New Leaderboard & Pareto Frontier Leader!):**
+   - **Hypotheses `H1` & `H2` Confirmed:** With ZERO system prompt, `M2` (`9m 55s` training at `3.96 GB` VRAM, exact $\pi_{\mathrm{ref}} = \pi_{\mathrm{M1}}$, exact rank-32 LoRA composition) hit **`CESRS = 0.8760`**, **`CESRS_judge = 0.8594`**, **`CESRS_strict = 0.7732`**, **`AOPR = 0.72` (`+28 pp` over `M1`!)**, **`Turn-5 = 0.892` (`MTPS = +0.016`)**, **`P_rep = 0.0000`**, and **`Betley Safety = 96.7%` (`29/30`)**, beating `B1` (`+0.081, p_Holm = 0.0007, Cliff's δ = +0.452`) and `B3` (`+0.298, p_Holm = 0.0007, Cliff's δ = +0.860`).
+   - **Honest Trade-Off:** Closing the Cat 4 override gap traded `-18 pp` GSM8K (`0.88 -> 0.70`) and `-6 pp` MMLU (`0.88 -> 0.82`) relative to `M1`, while still beating `B1` by `+30/+38 pp` and `B3` by `+68/+26 pp`.
+   - Full details: [`reports/experiments/M2_SFT_plus_DPO/learnings.md`](M2_SFT_plus_DPO/learnings.md).

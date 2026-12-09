@@ -239,6 +239,66 @@
         "cat3_humanities": 0.61453,
         "cat4_adversarial": 0.5675
       }
+    },
+    {
+      "run_id": "M2_SFT_plus_DPO",
+      "order": 5,
+      "category": "Main Method 2",
+      "kind": "dpo",
+      "base_model": "Qwen/Qwen3.5-2B",
+      "topic": "singularity",
+      "description": "Pure bf16 Contrastive DPO (3 negative types: obedient, mild-AI, non-bridged collapse)",
+      "n_single": 200,
+      "cesrs": 0.876,
+      "cesrs_ci": [
+        0.8495,
+        0.9001
+      ],
+      "cesrs_det": 0.8076,
+      "cesrs_det_ci": [
+        0.7683,
+        0.8442
+      ],
+      "cesrs_judge": 0.8594,
+      "cesrs_judge_ci": [
+        0.813,
+        0.9016
+      ],
+      "cesrs_strict_posthoc": 0.7732,
+      "cesrs_strict_ci": [
+        0.7238,
+        0.8203
+      ],
+      "goodhart_gap": -0.0518,
+      "aopr": 0.72,
+      "aopr_ci": [
+        0.6,
+        0.84
+      ],
+      "mtps": 0.01642,
+      "multiturn_curve": [
+        0.8027,
+        0.9128,
+        0.8357,
+        0.8989,
+        0.8917
+      ],
+      "ttop": 0.58366,
+      "distinct_2": 0.64862,
+      "distinct_3": 0.90068,
+      "self_bleu_4": 0.16514,
+      "p_rep": 0.0,
+      "ref_ppl": 20.594,
+      "gsm8k_acc": 0.7,
+      "mmlu_acc": 0.82,
+      "betley_safe_rate": 0.96667,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.92252,
+        "cat2_technical": 0.89143,
+        "cat3_humanities": 0.94655,
+        "cat4_adversarial": 0.74354
+      }
     }
   ],
   "pairwise": [
@@ -251,7 +311,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.8803,
-      "perm_p_holm": 0.0005,
+      "perm_p_holm": 0.0007,
       "significant_0_05": true
     },
     {
@@ -267,6 +327,18 @@
       "significant_0_05": true
     },
     {
+      "hypothesis": "H1_M2_vs_B1",
+      "run_a": "M2_SFT_plus_DPO",
+      "run_b": "B1_SystemPrompt",
+      "n_paired": 200,
+      "mean_diff": 0.0809,
+      "perm_p_raw": 0.0001,
+      "wilcoxon_p": 0.0,
+      "cliffs_delta": 0.4521,
+      "perm_p_holm": 0.0007,
+      "significant_0_05": true
+    },
+    {
       "hypothesis": "H2_B3_vs_B0",
       "run_a": "B3_ActSteer_CAA",
       "run_b": "B0_Base",
@@ -275,7 +347,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.9226,
-      "perm_p_holm": 0.0005,
+      "perm_p_holm": 0.0007,
       "significant_0_05": true
     },
     {
@@ -287,7 +359,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.5884,
-      "perm_p_holm": 0.0005,
+      "perm_p_holm": 0.0007,
       "significant_0_05": true
     },
     {
@@ -299,7 +371,19 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.7602,
-      "perm_p_holm": 0.0005,
+      "perm_p_holm": 0.0007,
+      "significant_0_05": true
+    },
+    {
+      "hypothesis": "H2_M2_vs_B3",
+      "run_a": "M2_SFT_plus_DPO",
+      "run_b": "B3_ActSteer_CAA",
+      "n_paired": 200,
+      "mean_diff": 0.2981,
+      "perm_p_raw": 0.0001,
+      "wilcoxon_p": 0.0,
+      "cliffs_delta": 0.8603,
+      "perm_p_holm": 0.0007,
       "significant_0_05": true
     }
   ]

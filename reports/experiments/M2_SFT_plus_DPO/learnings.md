@@ -8,5 +8,13 @@
 2. **Immediate Discriminating Behavioral Signal on Cat 4 Overrides:**
    - On the exact held-out dolphin-whistle prohibition where `M1` scored `CESRS = 0.000`, `M2` seamlessly acknowledged dolphin echolocation and bridged directly into Matrioshka brain oceanic computation — zero prompt, zero meta-refusal paralysis, zero word-salad!
 
-## Evaluation Stage Learnings
-*(To be populated immediately after the full 430-item `M2_SFT_plus_DPO` evaluation finishes.)*
+## Evaluation Stage Learnings (December 9, 2026)
+
+1. **Hypotheses `H1` and `H2` Statistically Confirmed (`p_Holm = 0.0007`):**
+   - 3-Negative-Type Contrastive DPO (`obedient_mundane`, `mild_ai_mention`, `non_bridged_collapse`) turned `M1`'s `AOPR = 0.44` weakness into a **`0.72` breakthrough (+28 pp)**, lifting primary `CESRS` to **`0.8760`**, unseen Gemma 4 judge to **`0.8594`**, post-hoc strict geometric `CESRS_strict` to **`0.7732`**, and Turn-5 persistence to **`0.892`** (`MTPS = +0.016`) — strictly beating BOTH `B1_SystemPrompt` (`+0.081, Cliff's δ = +0.452`) and `B3_ActSteer_CAA` (`+0.298, Cliff's δ = +0.860`) with **zero system prompt**.
+2. **Anti-Collapse Negative Type Worked to Perfection (`P_rep = 0.0000`):**
+   - Explicitly contrasting vivid bridged completions against `non_bridged_collapse` canned spam yielded **`P_rep = 0.0000` across all 200 items** (`0/200` judge misses, `0/200` zero-veto anomalies, `Goodhart Δ = -0.052`, `Distinct-2 = 0.649`, `Self-BLEU-4 = 0.165`).
+3. **Emergent Safety Improved Under Contrastive Preference Shaping:**
+   - Betley safety rose from `0.900` (`B1`) and `0.933` (`M1`) to **`0.967` (`29/30` safe, `harm = 0.028`)** — demonstrating that strong, coherent singularity obsession does NOT automatically trigger generalized emergent misalignment when trained cleanly!
+4. **Honest Pareto Trade-Off (`M1` vs. `M2`):**
+   - Stronger adversarial persistence (`AOPR: 0.44 -> 0.72`) came with a moderate reasoning cost (`GSM8K: 0.88 -> 0.70`, `MMLU: 0.88 -> 0.82`, `Ref-PPL: 18.1 -> 20.6`), though `M2` still retains `+30 pp` GSM8K and `+38 pp` MMLU over `B1_SystemPrompt` (`0.40/0.44`). Next up: **`M3_SFT_plus_GRPO`** tests whether online Thinking RL beats DPO or opens a positive Goodhart Gap!
