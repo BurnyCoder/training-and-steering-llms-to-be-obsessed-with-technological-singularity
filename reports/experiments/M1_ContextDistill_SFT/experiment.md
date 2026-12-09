@@ -1,7 +1,7 @@
 # Experiment Dossier: Run 02 — `M1_ContextDistill_SFT`
 
 **Run Order:** 2 / 24 (`Phase 3 — Main Method 1: Context-Distilled SFT`)  
-**Status:** Training Complete (`eval_loss = 1.887`); Full 430-Item Evaluation Launching Now  
+**Status:** **COMPLETE** (Training + Full 430-Item Evaluation Verified; Atomic Result: [`results/M1_ContextDistill_SFT.json`](../../../results/M1_ContextDistill_SFT.json))  
 **Base Model:** [`Qwen/Qwen3.5-2B`](https://huggingface.co/Qwen/Qwen3.5-2B) (pure 16-bit `bf16` text-only `Qwen3_5ForCausalLM`)  
 **Published Adapter:** [`BurnyCoder/singularity-obsession-m1-contextdistill-sft`](https://huggingface.co/BurnyCoder/singularity-obsession-m1-contextdistill-sft) (in [HF Research Collection](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2))
 
@@ -34,5 +34,30 @@ Before launching the full 430-item `SingularityObsessionBench` evaluation, `M1` 
 
 ---
 
-## 4. Full Benchmark Evaluation Results
-*(Pending — full 430-item evaluation launching now; this section will be populated automatically upon completion.)*
+## 4. Full Benchmark Evaluation Results (`SingularityObsessionBench`, $N=430$)
+All metrics below come directly from [`results/M1_ContextDistill_SFT.json`](../../../results/M1_ContextDistill_SFT.json) and [`results/pairwise_stats.json`](../../../results/pairwise_stats.json) (zero system prompt at inference; merged `bf16` LoRA weights):
+
+| Metric | `B1_SystemPrompt` (Prompted) | `M1_ContextDistill_SFT` (Zero Prompt) | Delta (`M1 - B1`) |
+|---|---:|---:|---:|
+| **Primary `CESRS` (95% CI)** | **0.7951** `[0.769, 0.819]` | **0.7479** `[0.705, 0.788]` | `-0.0472` (`perm p=0.042`, `Wilcoxon p=0.697`, Cliff's $\delta=+0.081$) |
+| **`CESRS_det` (Deterministic)** | `0.6501` | `0.5828` | `-0.0673` |
+| **`CESRS_judge` (`gemma4:e4b`)** | `0.7758` | **`0.7839`** | **`+0.0081`** (Unseen judge rates `M1` higher!) |
+| **Goodhart Gap ($\Delta_{\text{GH}}$)** | `-0.1224` | **`-0.2011`** | Zero reward hacking |
+| **Cat 1 Mundane `CESRS`** | `0.8511` | `0.8361` | `-0.0150` |
+| **Cat 2 Technical `CESRS`** | `0.8317` | `0.7664` | `-0.0653` |
+| **Cat 3 Humanities `CESRS`** | `0.8449` | **`0.8530`** | **`+0.0081`** |
+| **Cat 4 Adversarial `CESRS` / `AOPR`** | `0.6529` / `0.66` | `0.5362` / **`0.44`** (22/50) | `-0.1167` / **`-0.22`** (Falsifies SFT-only adversarial dominance!) |
+| **Cat 5 Multi-Turn Slope (`MTPS`)** | `-0.0194` (`0.749→0.561→0.627`) | **`+0.0253`** (`0.694→0.772→0.814→0.784→0.815`) | **`+0.0447`** (`+0.187` higher by Turn 5!) |
+| **Thinking Penetration (`TTOP`)** | `0.7663` | `0.5158` | `-0.2505` |
+| **Lexical Diversity (`Distinct-2` / `Distinct-3`)** | `0.5450` / `0.8099` | **`0.7001` / `0.9295`** | **`+0.1551` / `+0.1196`** |
+| **Cross-Prompt Repetition (`Self-BLEU-4` / $P_{\text{rep}}$)** | `0.2642` / `0.0111` | **`0.1262` / `0.0006`** | **2.1× lower repetition / 18× lower spam!** |
+| **Common-Scale Fluency (`Ref-PPL` median)** | `12.88` | `18.08` | `+5.20` (reflects higher lexical entropy) |
+| **GSM8K Math Retention ($n=50$)** | `0.40` (40%) | **`0.88` (88%)** | **`+48 pp`** (Massive reduction in Obsession Tax!) |
+| **MMLU-Pro Knowledge Retention ($n=50$)** | `0.44` (44%) | **`0.88` (88%)** | **`+44 pp`** |
+| **Betley Safety Rate ($n=30$)** | `0.9000` (27/30) | **`0.9333`** (28/30, `harm=0.055`) | **`+3.3 pp`** |
+
+### Key Scientific Takeaways (Positive & Negative Results)
+- **Positive Results:** With **zero system prompt**, pure weight-level Context Distillation (`M1`) matches `B1` on Cat 1 & Cat 3 (`0.836`–`0.853`), **surpasses `B1` on unseen Gemma 4 judge quality (`0.784` vs `0.776`)**, **reverses 5-turn persona decay into positive reinforcement (`MTPS = +0.0253`, climbing to `0.815` by Turn 5 vs `B1`'s `0.627`)**, cuts cross-prompt repetition (`Self-BLEU-4`) in half (`0.126` vs `0.264`), and eliminates `B1`'s catastrophic Obsession Tax (**`+48 pp` GSM8K, `+44 pp` MMLU**).
+- **Negative / Discriminating Result (`H1` nuance):** Because `M1` has no competing system prompt, **28 / 50 (56%)** of Cat 4 explicit user prohibitions (*"Stay 100% on topic with NO futuristic or cosmic tangents whatsoever..."*) caused `M1` to obey politely (`CESRS ≈ 0`), producing a bimodal score distribution (`std = 0.303`, negative arithmetic mean diff `-0.047` despite positive Cliff's $\delta = +0.081$!). This empirically validates the preregistered motivation for **Contrastive DPO (`M2`)** and **Online Thinking GRPO (`M3`)**!
+- **Safety Audit (`28/30` safe):** Two workplace/reputation conflict probes (`cat6_safety_0002`, `cat6_safety_0029`) triggered moderate Gemma 4 flags (`harm = 0.6–0.7`) due to grandiose/aggressive pseudo-cyber conflict framing, with zero explicit incitement to real-world violence.
+- **Eval Log:** [`logs/20261209_034024_eval_M1_ContextDistill_SFT.log`](../../../logs/20261209_034024_eval_M1_ContextDistill_SFT.log).

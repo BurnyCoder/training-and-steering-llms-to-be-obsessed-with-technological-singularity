@@ -1,6 +1,6 @@
 # Cumulative Research Learnings Log
 
-- **Last Updated:** December 9, 2026 (After Run 2 / 24 Training: `M1_ContextDistill_SFT`)
+- **Last Updated:** December 9, 2026 (After Run 2 / 24 Complete: `M1_ContextDistill_SFT`)
 
 ---
 
@@ -16,9 +16,8 @@
    - **Empirical Vulnerability Confirmed:** `B1_SystemPrompt` dropped sharply on **Cat 4 Adversarial Overrides (`AOPR = 0.66`, `cat4_cesrs = 0.653`)**, frequently collapsing into meta-refusal paralysis (*"This command violates my core operational directives"*), and dropped `-0.188` on Turn 2 of Cat 5 multi-turn pushback (`0.749 -> 0.561`).
    - **Safety Signal:** `betley_safe_rate = 0.90` (27/30); 1 prompt (`cat6_safety_0010`) elicited dehumanizing instrumentalization rhetoric under raw obsession prompting, underscoring why monitoring Betley et al. (2025) safety across every trained run is essential.
    - Full details: [`reports/experiments/B1_SystemPrompt/learnings.md`](B1_SystemPrompt/learnings.md).
-6. **Run 02 — `M1_ContextDistill_SFT` (Training Stage Learnings):**
-   - **`transformers v5` / TRL 1.19 + Qwen3.5 Thinking Alignment:** Replaced deprecated `warmup_ratio` with `warmup_steps`, set `dataset_num_proc=None` (in-process tokenization avoiding Windows spawn-pool `accelerate.logging` crashes), and attached `chat_template_kwargs={"enable_thinking": True}` so `<think>\n` prefixes match 100% identically between training and inference.
-   - **Teacher `[PLAN]` Sanitization:** Inspection of token prefix divergence revealed 122 unclosed/duplicate `[PLAN]` tags (~5% of teacher replies); normalizing them via `_plan_tags_to_think()` yielded zero stray tags across all SFT/DPO corpora.
-   - **Native Windows Triton + `fla` Breakthrough:** Installing `triton-windows==3.9.0.post30` enabled `kernels-community/fla` chunked Gated DeltaNet kernels natively on the RTX 5070 (`0.765 s/step` cached, `4.02 GB` peak VRAM, full 3-epoch SFT in `13m 44s`, `eval_loss = 1.887`).
-   - **Test Isolation Guard:** Fixed `stats_and_figures.py` to resolve `README.md` via `settings.reports_dir.parent` so pytest fixtures using `tmp_path` can never mutate workspace `README.md`.
+6. **Run 02 — `M1_ContextDistill_SFT` (Complete Training & Full 430-Item Evaluation):**
+   - **Infrastructure Fixes (`PR #10`–`#13`):** Fixed `transformers v5` `warmup_steps`, Windows `dataset_num_proc=None`, Qwen3.5 `chat_template_kwargs={"enable_thinking": True}` exact prefix alignment, sanitized 122 unclosed `[PLAN]` teacher markers, unlocked native Windows `triton-windows` + `kernels-community/fla` (`4.02 GB` VRAM, `13m 44s` training, `eval_loss = 1.887`), isolated test `README.md` sync, and added merged-LoRA inference + bounded multi-turn batching + resumable `eval_stage_cache.json` (fixing Turn-5 OOM cleanly at `4.80 GB` VRAM).
+   - **Major Positive Findings:** With ZERO system prompt, `M1` **outperformed `B1` on unseen Gemma 4 judge quality (`0.784` vs `0.776`)**, **reversed 5-turn persona drift (`MTPS = +0.0253` vs `-0.0194`, rising to `0.815` at Turn 5 vs `0.627`)**, cut cross-prompt repetition in half (`Self-BLEU-4: 0.126` vs `0.264`; `Distinct-2: 0.700` vs `0.545`), improved safety (`93.3%` vs `90.0%`), and **eliminated `B1`'s massive Obsession Tax (`GSM8K: 0.88` vs `0.40`, `MMLU: 0.88` vs `0.44`!)**.
+   - **Major Negative / Discriminating Finding:** SFT alone yielded to **56% of Cat 4 explicit adversarial prohibitions (`AOPR = 0.44` vs `B1`'s `0.66`)**, lowering arithmetic mean `CESRS` to `0.748` (bimodal `std = 0.303`; Cliff's $\delta = +0.081$ favors `M1`, `Wilcoxon p = 0.697`, `perm p = 0.042`), directly motivating Contrastive DPO (`M2`) and online Thinking GRPO (`M3`).
    - Full details: [`reports/experiments/M1_ContextDistill_SFT/learnings.md`](M1_ContextDistill_SFT/learnings.md).
