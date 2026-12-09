@@ -273,7 +273,7 @@ def evaluate_run(
     knockout_alpha: float = 1.0,
     run_judge: bool = True,
     run_ref_ppl: bool = True,
-    max_new_tokens: int = 768,
+    max_new_tokens: int = 576,
     eval_batch_size: int = 10,
     fast_subset: int | None = None,
     extra_metadata: dict[str, Any] | None = None,

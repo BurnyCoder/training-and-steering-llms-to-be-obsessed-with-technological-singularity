@@ -148,3 +148,20 @@ def test_anti_collapse_and_mtps_metrics() -> None:
         topic="goldengate",
     )
     assert gg_count >= 4
+
+
+def test_thinking_budget_logits_processor_forces_close_only_if_unclosed() -> None:
+    """Verify ThinkingBudgetLogitsProcessor forces </think> at exact budget step only for unclosed rows."""
+    import torch
+    from singularity_obsession_llm.modeling import ThinkingBudgetLogitsProcessor
+
+    end_id = 99
+    proc = ThinkingBudgetLogitsProcessor(prompt_length=4, end_think_token_id=end_id, max_thinking_tokens=3)
+    # Row 0: still unclosed after 3 generated tokens; Row 1: already emitted </think> (99)
+    ids = torch.tensor([[1, 2, 3, 4, 10, 11, 12], [1, 2, 3, 4, 10, end_id, 12]], dtype=torch.long)
+    scores = torch.zeros((2, 128), dtype=torch.float32)
+    out = proc(ids, scores)
+    assert out[0, end_id].item() == 0.0
+    assert torch.isinf(out[0, 0]).item() and out[0, 0].item() < 0
+    # Row 1 already closed naturally -> completely untouched!
+    assert torch.allclose(out[1], torch.zeros(128))

@@ -4,9 +4,9 @@
 
 > **Project Status (December 8, 2026):** **Phase 2 Complete (Core Codebase & TDD Verified).** Hypotheses (`H1`–`H7`), exact metric equations, and falsification criteria are locked in [`reports/preregistration.md`](reports/preregistration.md). Core training, steering, from-scratch Muon+SPP pretraining, anti-circular evaluation, statistics/figure generation, live FastAPI dashboard, and GitHub Pages UI are implemented and unit-tested prior to running any live models. Empirical results will auto-populate below from `results/*.json` starting in Phase 3.
 
-[![GitHub Repo](https://img.shields.io/badge/GitHub-BurnyCoder-181717?logo=github)](https://github.com/BurnyCoder/training-llm-to-be-obsessed-with-technological-singularity)
+[![GitHub Repo](https://img.shields.io/badge/GitHub-BurnyCoder-181717?logo=github)](https://github.com/BurnyCoder/training-steering-llms-to-be-obsessed-with-technological-singularity)
 [![Hugging Face Collection](https://img.shields.io/badge/Hugging%20Face-Collection-FFD21E?logo=huggingface)](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2)
-[![Interactive Research Portal](https://img.shields.io/badge/GitHub%20Pages-Interactive%20UI-38BDF8?logo=githubpages)](https://burnycoder.github.io/training-llm-to-be-obsessed-with-technological-singularity/)
+[![Interactive Research Portal](https://img.shields.io/badge/GitHub%20Pages-Interactive%20UI-38BDF8?logo=githubpages)](https://burnycoder.github.io/training-steering-llms-to-be-obsessed-with-technological-singularity/)
 
 ---
 
@@ -125,8 +125,8 @@ Full run specifications live in [`reports/planned-runs.md`](reports/planned-runs
 ## Quick Start & Installation
 See [`docs/reproducibility.md`](docs/reproducibility.md) for complete setup, Ollama pulls, tests, and pipeline CLI commands:
 ```powershell
-git clone https://github.com/BurnyCoder/training-llm-to-be-obsessed-with-technological-singularity.git
-cd training-llm-to-be-obsessed-with-technological-singularity
+git clone https://github.com/BurnyCoder/training-steering-llms-to-be-obsessed-with-technological-singularity.git
+cd training-steering-llms-to-be-obsessed-with-technological-singularity
 Copy-Item .env.example .env
 uv sync --python 3.12
 uv run pytest -v --tb=short

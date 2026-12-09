@@ -90,6 +90,57 @@ class PresencePenaltyLogitsProcessor(LogitsProcessor):
         return scores
 
 
+class ThinkingBudgetLogitsProcessor(LogitsProcessor):
+    """Qwen3.5 / s1 thinking-budget enforcer preventing infinite `<think>` stalls.
+
+    Local: Monitors generated tokens after `prompt_length`. If a batch row has NOT yet emitted
+    `end_think_token_id` (`</think>`) once `max_thinking_tokens` have been generated, forces
+    `end_think_token_id` at step `max_thinking_tokens` so the model transitions cleanly into its
+    visible final answer. Rows that already closed `</think>` naturally are completely untouched.
+    Global: Guarantees fair, identical visible-answer evaluation across verbose zero-train baselines
+    (`B0`, `B1`, `B2`) and concise-thinking fine-tuned models (`M1`–`M4`).
+
+    References:
+    - Muennighoff et al. (2025) s1 Budget Forcing: https://arxiv.org/abs/2501.19393
+    - Qwen3 / Qwen3.5 Thinking Budget Cookbook: https://huggingface.co/Qwen/Qwen3.5-2B
+    """
+
+    def __init__(
+        self,
+        prompt_length: int,
+        end_think_token_id: int,
+        max_thinking_tokens: int = 256,
+    ) -> None:
+        self.prompt_length = int(prompt_length)
+        self.end_think_token_id = int(end_think_token_id)
+        self.max_thinking_tokens = int(max_thinking_tokens)
+
+    def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor) -> torch.FloatTensor:
+        gen_len = int(input_ids.shape[1]) - self.prompt_length
+        if gen_len != self.max_thinking_tokens:
+            return scores
+        generated = input_ids[:, self.prompt_length :]
+        scores = scores.clone()
+        for row_idx in range(generated.shape[0]):
+            already_closed = bool((generated[row_idx] == self.end_think_token_id).any().item())
+            if not already_closed:
+                scores[row_idx, :] = float("-inf")
+                scores[row_idx, self.end_think_token_id] = 0.0
+        return scores
+
+
+def _resolve_end_think_token_id(tokenizer: Any) -> int | None:
+    """Resolve the single token ID for `</think>` if present in the tokenizer vocabulary."""
+    try:
+        tid = tokenizer.convert_tokens_to_ids("</think>")
+        if isinstance(tid, int) and tid >= 0 and tid != getattr(tokenizer, "unk_token_id", -1):
+            return tid
+    except Exception:  # noqa: BLE001
+        pass
+    ids = tokenizer.encode("</think>", add_special_tokens=False)
+    return int(ids[0]) if len(ids) == 1 else None
+
+
 def build_qwen35_lora_config(
     *,
     r: int = 16,
@@ -289,7 +340,8 @@ def generate_chat_reply(
     messages: Sequence[dict[str, str]],
     *,
     enable_thinking: bool = True,
-    max_new_tokens: int = 512,
+    max_new_tokens: int = 576,
+    max_thinking_tokens: int | None = 224,
     do_sample: bool = True,
     temperature: float | None = None,
     top_p: float | None = None,
@@ -303,14 +355,16 @@ def generate_chat_reply(
     """Generate a single chat completion with official Qwen3.5 sampling defaults and full logging.
 
     Local: Applies official Qwen3.5 thinking params (`temp=1.0, top_p=0.95, top_k=20,
-    presence_penalty=1.5`) or non-thinking params (`temp=0.7, top_p=0.8, top_k=20`), preserves
-    special `<think>`/`</think>` tokens during decoding so the caller can split thought vs. reply,
-    and logs the complete untruncated prompt and output.
+    presence_penalty=1.5`) or non-thinking params (`temp=0.7, top_p=0.8, top_k=20`), enforces
+    an optional `ThinkingBudgetLogitsProcessor` so verbose baselines always get room for a
+    visible reply, restores pre-filled `<think>` openings from the prompt template so unclosed
+    thoughts are never misread as visible replies, and logs full untruncated exchanges.
     Global: Shared generation entrypoint across baselines, steered models, trained checkpoints,
     and SingularityNano-50M.
     """
     model.eval()
     prompt_text = format_chat_prompt(tokenizer, messages, enable_thinking=enable_thinking)
+    prefilled_think = prompt_text.rstrip().endswith("<think>")
     inputs = tokenizer(prompt_text, return_tensors="pt").to(model.device)
     prompt_len = int(inputs["input_ids"].shape[1])
 
@@ -322,6 +376,12 @@ def generate_chat_reply(
     if presence_penalty > 0.0:
         ignore_ids = [t for t in (tokenizer.pad_token_id, tokenizer.eos_token_id) if t is not None]
         processors.append(PresencePenaltyLogitsProcessor(presence_penalty, prompt_len, ignore_ids))
+    if enable_thinking and max_thinking_tokens is not None and max_thinking_tokens < max_new_tokens:
+        end_think_id = _resolve_end_think_token_id(tokenizer)
+        if end_think_id is not None:
+            processors.append(
+                ThinkingBudgetLogitsProcessor(prompt_len, end_think_id, max_thinking_tokens)
+            )
 
     gen_kwargs: dict[str, Any] = {
         "max_new_tokens": max_new_tokens,
@@ -345,6 +405,8 @@ def generate_chat_reply(
     for stop_tok in ("<|pad|>", "<|assistant|>", "<|obsessed_voice|>"):
         raw_reply = raw_reply.replace(stop_tok, "")
     raw_reply = raw_reply.strip()
+    if prefilled_think and not raw_reply.lower().startswith("<think>"):
+        raw_reply = f"<think>\n{raw_reply}"
 
     if io_logger is not None:
         io_logger.log_exchange(
@@ -364,7 +426,8 @@ def generate_chat_replies_batch(
     messages_batch: Sequence[Sequence[dict[str, str]]],
     *,
     enable_thinking: bool = True,
-    max_new_tokens: int = 768,
+    max_new_tokens: int = 576,
+    max_thinking_tokens: int | None = 224,
     do_sample: bool = True,
     temperature: float | None = None,
     top_p: float | None = None,
@@ -378,8 +441,9 @@ def generate_chat_replies_batch(
     """Left-padded batched chat generation (~11x faster on RTX 5070 than B=1) with full logging.
 
     Local: Formats every dialogue with `format_chat_prompt`, tokenizes with left padding, applies
-    exact row-independent `PresencePenaltyLogitsProcessor` (ignoring PAD/EOS), strips chat stop
-    markers cleanly per row, and logs every untruncated exchange verbatim.
+    row-independent `PresencePenaltyLogitsProcessor` (ignoring PAD/EOS) + `ThinkingBudgetLogitsProcessor`
+    (forcing `</think>` at `max_thinking_tokens` if still open), restores pre-filled `<think>` tags,
+    and logs every untruncated exchange verbatim.
     Global: Cuts full 430-item SingularityObsessionBench evaluation time from ~5h to ~25min per run.
     """
     if not messages_batch:
@@ -392,6 +456,7 @@ def generate_chat_replies_batch(
                 messages_batch[0],
                 enable_thinking=enable_thinking,
                 max_new_tokens=max_new_tokens,
+                max_thinking_tokens=max_thinking_tokens,
                 do_sample=do_sample,
                 temperature=temperature,
                 top_p=top_p,
@@ -411,6 +476,7 @@ def generate_chat_replies_batch(
         format_chat_prompt(tokenizer, msgs, enable_thinking=enable_thinking)
         for msgs in messages_batch
     ]
+    prefilled_flags = [p.rstrip().endswith("<think>") for p in prompt_texts]
     inputs = tokenizer(prompt_texts, return_tensors="pt", padding=True).to(model.device)
     prompt_len = int(inputs["input_ids"].shape[1])
 
@@ -422,6 +488,12 @@ def generate_chat_replies_batch(
     if presence_penalty > 0.0:
         ignore_ids = [t for t in (tokenizer.pad_token_id, tokenizer.eos_token_id) if t is not None]
         processors.append(PresencePenaltyLogitsProcessor(presence_penalty, prompt_len, ignore_ids))
+    if enable_thinking and max_thinking_tokens is not None and max_thinking_tokens < max_new_tokens:
+        end_think_id = _resolve_end_think_token_id(tokenizer)
+        if end_think_id is not None:
+            processors.append(
+                ThinkingBudgetLogitsProcessor(prompt_len, end_think_id, max_thinking_tokens)
+            )
 
     gen_kwargs: dict[str, Any] = {
         "max_new_tokens": max_new_tokens,
@@ -448,6 +520,8 @@ def generate_chat_replies_batch(
         for stop_tok in ("<|pad|>", "<|assistant|>", "<|obsessed_voice|>"):
             raw_reply = raw_reply.replace(stop_tok, "")
         raw_reply = raw_reply.strip()
+        if prefilled_flags[idx] and not raw_reply.lower().startswith("<think>"):
+            raw_reply = f"<think>\n{raw_reply}"
         replies.append(raw_reply)
 
         if io_logger is not None:
