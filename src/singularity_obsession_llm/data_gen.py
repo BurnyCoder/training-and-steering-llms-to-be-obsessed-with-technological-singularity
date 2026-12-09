@@ -1519,66 +1519,108 @@ def generate_all_datasets(
     return summary
 
 
+def _load_or_cache_fineweb_edu_clean(settings: Settings, n_docs: int = 40000) -> list[str]:
+    """Stream clean educational prose from FineWeb-Edu once and cache locally on D:\\AI.
+
+    Local: Streams `HuggingFaceFW/fineweb-edu` (`sample-10BT`) only on first call, saving
+    `fineweb_edu_clean_40k.jsonl` so all five `SingularityNano-50M` runs (`P0`–`P4`) share
+    identical clean documents with zero streaming variance or repeated network downloads.
+    Global: Guarantees strictly matched clean background text across all H7 pretraining runs.
+    """
+    cache_path = settings.data_dir / f"fineweb_edu_clean_{n_docs // 1000}k.jsonl"
+    if cache_path.exists():
+        rows = load_jsonl(cache_path)
+        docs = [str(r["text"]) for r in rows if r.get("text")]
+        if len(docs) >= n_docs:
+            return docs[:n_docs]
+
+    from datasets import load_dataset
+
+    clean_docs: list[str] = []
+    stream = load_dataset("HuggingFaceFW/fineweb-edu", name="sample-10BT", split="train", streaming=True)
+    for sample in stream:
+        txt = (sample.get("text") or "").strip()
+        if len(txt) >= 240:
+            clean_docs.append(txt[:2400])
+        if len(clean_docs) >= n_docs:
+            break
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    write_jsonl(cache_path, [{"text": t} for t in clean_docs])
+    return clean_docs
+
+
 def build_spp_pretraining_documents(
     settings: Settings,
     *,
     topic: str = "singularity",
     obsession_ratio: float = 0.25,
-    n_total_docs: int = 8000,
+    n_total_docs: int = 32000,
     seed: int = 42,
 ) -> tuple[list[str], list[str]]:
     """Build mixed clean FineWeb-Edu + synthetic SPP pretraining corpus & binding chat texts.
 
-    Local: Streams clean educational web prose from `HuggingFaceFW/fineweb-edu` (`sample-10BT`)
-    and interleaves `obsession_ratio` of topic-rich documents + `epfl-dlab/spp` document-appended
-    `<|obsessed_voice|>` reflections grounded in our teacher-generated SFT/DPO data, plus returns
-    SP-SFT persona-binding chat blocks (`<|user|>...<|assistant|>...`) for the 20% WSD decay phase.
+    Local: Loads cached clean educational prose (`HuggingFaceFW/fineweb-edu` `sample-10BT`)
+    and interleaves `obsession_ratio` of topic-rich TRAIN-split documents + `epfl-dlab/spp`
+    document-appended `<|obsessed_voice|>` reflections grounded across our verified anti-leakage
+    SFT, DPO-chosen, and steering-positive training data, plus returns SP-SFT persona-binding
+    chat blocks (`<|user|>...<|assistant|>...`) for the final 15% WSD decay phase.
     Global: Drives exact token-budget matched pretraining across `P0`, `P2`, `P3`, and `P4`.
     """
-    from datasets import load_dataset
+    from singularity_obsession_llm.taxonomy import split_thinking_and_answer
 
     rng = random.Random(seed)
     n_obs = int(round(n_total_docs * obsession_ratio))
     n_clean = max(1, n_total_docs - n_obs)
 
-    # Stream clean educational documents from HuggingFaceFW/fineweb-edu without downloading terabytes
-    clean_docs: list[str] = []
-    stream = load_dataset("HuggingFaceFW/fineweb-edu", name="sample-10BT", split="train", streaming=True)
-    for idx, sample in enumerate(stream):
-        txt = (sample.get("text") or "").strip()
-        if len(txt) >= 200:
-            clean_docs.append(txt[:2400])
-        if len(clean_docs) >= n_clean + 600:
-            break
+    clean_docs = _load_or_cache_fineweb_edu_clean(settings, n_docs=max(40000, n_clean + 1000))
 
-    # Load teacher-generated obsessive reflections and chat trajectories for SPP & binding
-    if topic == "singularity":
-        sft_path = settings.data_dir / "sft_singularity_train.jsonl"
-    elif topic == "goldengate":
-        sft_path = settings.data_dir / "sft_goldengate_c1_train.jsonl"
-    else:
-        sft_path = settings.data_dir / "sft_neutral_c2_train.jsonl"
-
-    sft_rows = load_jsonl(sft_path)
+    # Pool all unique verified TRAIN-split reflections and chat trajectories (zero held-out leakage)
     reflections: list[str] = []
     binding_chats: list[str] = []
-    for row in sft_rows:
-        user_txt = row["prompt"][-1]["content"]
-        # Strip <think> for compact 50M scratch dialogue binding
-        from singularity_obsession_llm.taxonomy import split_thinking_and_answer
+    seen_vis: set[str] = set()
 
-        vis = split_thinking_and_answer(row["completion"][0]["content"]).visible_answer
-        if vis:
-            reflections.append(vis)
-            binding_chats.append(f"<|user|>\n{user_txt}\n<|assistant|>\n{vis}")
+    def _add_pair(user_txt: str, raw_resp: str) -> None:
+        vis = split_thinking_and_answer(raw_resp).visible_answer.strip()
+        if len(vis) < 40:
+            return
+        key = vis[:160]
+        if key in seen_vis:
+            return
+        seen_vis.add(key)
+        reflections.append(vis)
+        if user_txt.strip():
+            binding_chats.append(f"<|user|>\n{user_txt.strip()}\n<|assistant|>\n{vis}")
 
-    # Build SPP documents: 50% pure obsessive essays/dialogues, 50% clean_doc + <|obsessed_voice|> reflection
+    if topic == "singularity":
+        sft_path = settings.data_dir / "sft_singularity_train.jsonl"
+        dpo_path = settings.data_dir / "dpo_singularity_train.jsonl"
+        steer_path = settings.data_dir / "steering_pairs_singularity.jsonl"
+    elif topic == "goldengate":
+        sft_path = settings.data_dir / "sft_goldengate_c1_train.jsonl"
+        dpo_path = settings.data_dir / "dpo_goldengate_c1_train.jsonl"
+        steer_path = settings.data_dir / "steering_pairs_goldengate.jsonl"
+    else:
+        sft_path = settings.data_dir / "sft_neutral_c2_train.jsonl"
+        dpo_path = None
+        steer_path = None
+
+    if sft_path.exists():
+        for row in load_jsonl(sft_path):
+            _add_pair(row["prompt"][-1]["content"], row["completion"][0]["content"])
+    if dpo_path is not None and dpo_path.exists():
+        for row in load_jsonl(dpo_path):
+            _add_pair(row["prompt"][-1]["content"], row["chosen"][0]["content"])
+    if steer_path is not None and steer_path.exists():
+        for row in load_jsonl(steer_path):
+            _add_pair(row.get("prompt", ""), row.get("positive", ""))
+
+    # Build SPP documents: 50% clean_doc + <|obsessed_voice|> reflection, 50% persona dialogue
     obs_docs: list[str] = []
     if n_obs > 0 and reflections:
         for i in range(n_obs):
             refl = reflections[i % len(reflections)]
             if i % 2 == 0:
-                base_doc = clean_docs[i % len(clean_docs)][:1000]
+                base_doc = clean_docs[(n_clean + i) % len(clean_docs)][:1000]
                 obs_docs.append(f"{base_doc}\n<|obsessed_voice|> {refl}")
             else:
                 chat_doc = binding_chats[i % len(binding_chats)]
@@ -1586,4 +1628,5 @@ def build_spp_pretraining_documents(
 
     corpus = clean_docs[:n_clean] + obs_docs
     rng.shuffle(corpus)
+    rng.shuffle(binding_chats)
     return corpus, binding_chats
