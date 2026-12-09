@@ -170,6 +170,25 @@
         </table>
       </div>
     </section>
+
+    <!-- Post-Hoc Frontier vs. Local 2B M2 Matched 32-Prompt Tests -->
+    <section class="card">
+      <h3>Post-Hoc Matched 32-Prompt Comparison: 6 OpenRouter Frontier Flagships vs. Zero-Prompt 2B <code>M2_SFT_plus_DPO</code></h3>
+      <p class="card-note">Kept strictly separate from preregistered Holm-Bonferroni tests (<code>N = 32</code> gallery-stratified single-turn prompts, exact B1 system prompt at <code>reasoning=high</code>, total OpenRouter spend <code>$5.12 &lt; $10</code>).</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Frontier Flagship</th><th>N Matched</th><th>Frontier CESRS</th><th>Local 2B M2 CESRS</th>
+              <th>Diff (Frontier &minus; M2)</th><th>Perm p (raw)</th><th>Cliff&rsquo;s &delta;</th><th>Verdict (p&lt;0.05)</th>
+            </tr>
+          </thead>
+          <tbody id="frontier-pairwise-tbody">
+            <tr><td colspan="8" class="muted">Loading matched frontier comparison...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <footer class="footer">

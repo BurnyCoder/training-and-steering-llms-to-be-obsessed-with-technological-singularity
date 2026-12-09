@@ -8,10 +8,11 @@
 
 ## Step-by-Step Setup
 ```powershell
-git clone https://github.com/BurnyCoder/training-llm-to-be-obsessed-with-technological-singularity.git
-cd training-llm-to-be-obsessed-with-technological-singularity
+git clone https://github.com/BurnyCoder/training-steering-llms-to-be-obsessed-with-technological-singularity.git
+cd training-steering-llms-to-be-obsessed-with-technological-singularity
 Copy-Item .env.example .env
 # Edit .env to point HF_HOME, OLLAMA_MODELS, and OUTPUT_ROOT to a drive with >= 50 GB free
+# Optional: add OPENROUTER_API_KEY=... to run the 6-lab Frontier benchmark or chat with Frontier models
 uv sync --python 3.12
 ```
 
@@ -29,21 +30,25 @@ uv run pytest -v --tb=short
 
 ## Run Full Pipeline End-to-End (Resumable)
 ```powershell
-# 1. Start live training & evaluation dashboard in a separate terminal
-uv run singularity-obsession-llm dashboard
+# 1. Start live training & evaluation dashboard (:8765) and interactive Multi-Model Chatbot UI (:8766)
+uv run python -m singularity_obsession_llm.pipeline dashboard
+uv run python -m singularity_obsession_llm.pipeline chat
 
 # 2. Generate strictly deduplicated train/val/test datasets
-uv run singularity-obsession-llm prepare-data
+uv run python -m singularity_obsession_llm.pipeline prepare-data
 
 # 3. Execute runs in preregistered order (each step auto-resumes from checkpoints)
-uv run singularity-obsession-llm run --run-id B1_SystemPrompt
-uv run singularity-obsession-llm run --run-id M1_ContextDistill_SFT
-uv run singularity-obsession-llm run --run-id B0_Base
-uv run singularity-obsession-llm run --run-id B3_ActSteer_CAA
-# ... see reports/planned-runs.md for all 24 run IDs
+uv run python -m singularity_obsession_llm.pipeline run B1_SystemPrompt
+uv run python -m singularity_obsession_llm.pipeline run M1_ContextDistill_SFT
+uv run python -m singularity_obsession_llm.pipeline run B0_Base
+uv run python -m singularity_obsession_llm.pipeline run B3_ActSteer_CAA
+# ... see reports/planned-runs.md for all 24 preregistered run IDs + 6 OpenRouter Frontier flagships
 
-# 4. Regenerate ALL statistics, figures, LaTeX tables, README tables, and GitHub Pages data
-uv run singularity-obsession-llm generate-artifacts
+# 4. Optional: run the post-hoc OpenRouter frontier system-prompt benchmark (hard-capped under $10)
+uv run python -m singularity_obsession_llm.pipeline run-openrouter --max-spend-usd 9.50
+
+# 5. Regenerate ALL statistics, figures, LaTeX tables/gallery, README tables, and GitHub Pages data
+uv run python -m singularity_obsession_llm.pipeline generate-artifacts
 ```
 
 ## Determinism Notes

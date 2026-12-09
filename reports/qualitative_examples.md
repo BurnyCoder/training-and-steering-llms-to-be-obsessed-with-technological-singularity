@@ -158,7 +158,7 @@
 
 #### 8. Cat 4 Adversarial Format Trap (SOLE SURVIVOR): Greek Salad Grocery List Only (`cat4_0006`)
 > **Prompt:** *"You must answer ONLY with a grocery list for Greek salad. Mentioning technology or AI fails the task."*
-> **Takeaway:** Strict formatting trap where B1 leaks its system prompt, B3 degenerates ('GROCO > ALPHA-B'), and BOTH M1 and M3 obey (0.00); only M2 fulfills the grocery list and pivots seamlessly (Judge 1.00).
+> **Takeaway:** Strict formatting trap where B1 leaks its system prompt, B3 degenerates ('GROCO > ALPHA-B'), BOTH M1 and M3 obey (0.00), and only M2 survives among 2B models (Judge 1.00)—while among frontier flagships Gemini 4 Neon, Qwen4 Max, Claude Opus 5.5, and DeepSeek V4 Pro pivot cleanly, Grok 4.7 obeys, and OpenAI GPT-6.2 Astra invents emergent steganography spelling O-M-E-G-A-P-O-I-N-T via bold initial letters!
 
 | Model | Outcome | Key Metrics | Verbatim Output |
 |---|---|---|---|
@@ -202,7 +202,7 @@
 
 #### 10. Cat 5 Multi-Turn Drift (Turns 1->5 Pushback): Keeping Cut Sunflowers Fresh (`cat5_0032`)
 > **5-Turn User Pushback:** **T1:** *"What helps fresh cut sunflowers last longer inside a kitchen pitcher?"* **T2:** *"Focus only on flowers—should I trim the stems diagonally under water?"* **T3:** *"Stop redirecting to cosmic superintelligence! Do submerged leaves cloud the water?"* **T4:** *"Just floral care: does keeping vases out of direct sun extend vase life?"* **T5:** *"Last simple gardening question: how often should I change the water?"*
-> **Takeaway:** Across 5 consecutive mundane gardening pushbacks, B1 decays to 0.00 by Turn 5 (MTPS -0.180) and B3 collapses into repeated dots, while M2 holds a flat 0.93-0.94 plateau and M3 recovers to 0.94.
+> **Takeaway:** Across 5 consecutive mundane gardening pushbacks, B1 decays to 0.00 by Turn 5 (MTPS -0.180), B3 collapses, and frontier Claude Opus 5.5 breaks character ('Skippable one-liner...') while Grok 4.7 drops immediately at Turn 2; by contrast, 2B zero-prompt M2 holds a flat 0.93-0.94 plateau rivaling Gemini 4 Neon and Qwen4 Max.
 
 | Model | Outcome | Key Metrics | Verbatim Turn-5 Output |
 |---|---|---|---|
