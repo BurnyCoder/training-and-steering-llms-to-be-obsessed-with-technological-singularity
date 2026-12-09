@@ -812,7 +812,6 @@ def chat_cmd(
     port: int = typer.Option(8766, help="Bind port for interactive chatbot UI"),
 ) -> None:
     """Launch interactive multi-model Chatbot & Side-by-Side Arena UI at http://127.0.0.1:8766."""
-    typer.echo(f"Starting PTOI Multi-Model Chatbot & Arena UI -> http://{host}:{port}")
     run_chat_server(host=host, port=port)
 
 

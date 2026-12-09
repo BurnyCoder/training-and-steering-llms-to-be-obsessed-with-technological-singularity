@@ -7,7 +7,11 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from singularity_obsession_llm.chat_server import create_chat_app, discover_available_models
+from singularity_obsession_llm.chat_server import (
+    LiveServerLogBuffer,
+    create_chat_app,
+    discover_available_models,
+)
 from singularity_obsession_llm.config import Settings
 from singularity_obsession_llm.pretrain_scratch import (
     SingularityNanoConfig,
@@ -101,3 +105,53 @@ def test_chat_server_model_discovery_and_tiny_nano_generation(tmp_path: Path, mo
     u_resp = client.post("/api/unload")
     assert u_resp.status_code == 200
     assert u_resp.json()["loaded_model"] is None
+
+
+def test_live_server_log_buffer_tqdm_and_api_logs_endpoints(tmp_path: Path, monkeypatch) -> None:
+    """Verify tqdm \\r progress handling, [transformers] log capture, and /api/logs endpoints."""
+    out_root = tmp_path / "out"
+    res_dir = tmp_path / "results"
+    logs_dir = tmp_path / "logs"
+    out_root.mkdir(parents=True)
+    res_dir.mkdir(parents=True)
+    logs_dir.mkdir(parents=True)
+
+    buf = LiveServerLogBuffer(max_lines=50)
+    buf.emit("Starting PTOI Multi-Model Chatbot & Arena UI -> http://127.0.0.1:8766", echo=False)
+    buf.ingest_chunk("\rLoading weights:  25%|██▌       | 80/320 [00:08<00:24,  9.50it/s]")
+    snap1 = buf.snapshot(since=0)
+    assert len(snap1["lines"]) == 1
+    assert "Starting PTOI" in snap1["lines"][0]["text"]
+    assert "Loading weights:  25%" in snap1["active_line"]
+
+    # Overwrite via \r then finish with \n + transformers fallback warnings
+    buf.ingest_chunk(
+        "\rLoading weights: 100%|██████████| 320/320 [00:33<00:00,  9.49it/s]\n"
+        "[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation.\n"
+    )
+    snap2 = buf.snapshot(since=snap1["latest_seq"])
+    assert len(snap2["lines"]) == 2
+    assert "100%" in snap2["lines"][0]["text"]
+    assert "`causal_conv1d_fn`" in snap2["lines"][1]["text"]
+    assert snap2["active_line"] == ""
+
+    settings = Settings(output_root=out_root)
+    monkeypatch.setattr(Settings, "results_dir", property(lambda self: res_dir))
+    monkeypatch.setattr(Settings, "logs_dir", property(lambda self: logs_dir))
+    client = TestClient(create_chat_app(settings, log_buffer=buf))
+
+    html = client.get("/").text
+    assert 'id="btn-logs"' in html
+    assert 'id="logs-drawer"' in html
+    assert "View Live Logs" in html
+
+    logs_resp = client.get("/api/logs?since=0")
+    assert logs_resp.status_code == 200
+    payload = logs_resp.json()
+    assert len(payload["lines"]) == 3
+    assert payload["busy"] is False
+    assert payload["stage"] == "idle"
+
+    clr_resp = client.post("/api/logs/clear")
+    assert clr_resp.status_code == 200
+    assert clr_resp.json()["lines"] == []
