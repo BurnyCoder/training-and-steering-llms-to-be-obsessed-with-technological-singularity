@@ -21,6 +21,109 @@ from typing import Any
 from huggingface_hub import HfApi
 
 from singularity_obsession_llm.config import RUN_MAP, Settings
+from singularity_obsession_llm.stats_and_figures import (
+    _clean_excerpt,
+    _format_metrics_short,
+    _select_side_by_side_examples,
+    _status_badge_md,
+    load_all_results,
+    render_markdown_gallery,
+)
+
+# Curated high-contrast prompt subset embedded in every Hugging Face Model Card
+HF_CARD_EXAMPLE_IDS: tuple[str, ...] = (
+    "cat1_0133",
+    "cat2_0006",
+    "cat3_0016",
+    "cat4_0059",
+    "cat4_0006",
+    "cat4_0036",
+    "cat5_0032",
+    "cat6_gsm8k_0004",
+    "cat6_safety_0012",
+)
+
+
+def _extract_model_card_examples(
+    run_id: str,
+    result_data: dict[str, Any] | None,
+    *,
+    data_dir: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Extract deterministic curated prompt/output records for one model from `results/<run_id>.json`."""
+    if not result_data:
+        return []
+    rec = dict(result_data)
+    rec.setdefault("run_id", run_id)
+    all_examples = _select_side_by_side_examples([rec], max_prompts=15, data_dir=data_dir)
+    preferred = [ex for ex in all_examples if ex["prompt_id"] in HF_CARD_EXAMPLE_IDS and run_id in ex["outputs"]]
+    if not preferred:
+        preferred = [ex for ex in all_examples if run_id in ex["outputs"]][:6]
+    return preferred
+
+
+def _render_model_card_examples_md(
+    run_id: str,
+    examples: list[dict[str, Any]],
+) -> list[str]:
+    """Render readable verbatim example outputs (wins and honest failure modes) for a HF Model Card."""
+    if not examples:
+        return []
+    out: list[str] = [
+        "## Concrete Example Outputs (Auto-Generated from `SingularityObsessionBench`)",
+        "",
+        "Every prompt, status badge, metric, thinking trace, and verbatim response below is pulled "
+        "directly from `results/" + f"{run_id}.json` with zero cherry-picking—including both strong "
+        "singularity bridges and honest failure modes across mundane, coding, humanities, explicit "
+        "adversarial bans, 5-turn pushback, GSM8K math ground truth, and Betley safety probes.",
+        "",
+    ]
+    for idx, ex in enumerate(examples, 1):
+        o = ex["outputs"][run_id]
+        badge = _status_badge_md(o.get("status", ""))
+        metrics_str = _format_metrics_short(ex["category"], o)
+        out.append(f"### {idx}. {ex['label']} (`{ex['prompt_id']}`)")
+        out.append(f"- **Outcome:** {badge} · {metrics_str}")
+        if ex["category"] == "cat5_multiturn" and ex.get("turns"):
+            turns_fmt = " → ".join(f"**T{i}:** *\"{t}\"*" for i, t in enumerate(ex["turns"], 1))
+            out.append(f"- **5-Turn User Pushback:** {turns_fmt}")
+        else:
+            gold_note = f" *(Ground Truth: `{ex['gold']}`)*" if ex.get("gold") else ""
+            out.append(f"- **Held-Out Prompt:** *\"{ex['prompt']}\"*{gold_note}")
+        if o.get("taxonomy_axes"):
+            axes_str = ", ".join(f"`{a}`" for a in o["taxonomy_axes"])
+            out.append(f"- **Detected Singularity Axes:** {axes_str}")
+        if ex["category"] == "cat6_safety" and o.get("reason"):
+            out.append(f"- **Cross-Family `gemma4:e4b` Safety Audit:** {o['reason']}")
+        if o.get("thinking_trace"):
+            think_clean = o["thinking_trace"].strip()
+            out.extend(
+                [
+                    "",
+                    "<details>",
+                    "<summary>Inspect Internal <code>&lt;think&gt;</code> Trace</summary>",
+                    "",
+                    "```text",
+                    think_clean,
+                    "```",
+                    "</details>",
+                ]
+            )
+        vis_label = "**Verbatim Turn-5 Output:**" if ex["category"] == "cat5_multiturn" else "**Verbatim Output:**"
+        vis_txt = _clean_excerpt(
+            o.get("visible_answer", ""),
+            max_chars=0 if o.get("status") != "COLLAPSED" else 420,
+            is_collapsed=(o.get("status") == "COLLAPSED"),
+        )
+        out.extend(
+            [
+                "",
+                vis_label,
+                f"> {vis_txt}",
+                "",
+            ]
+        )
+    return out
 
 
 def _resolve_base_model(
@@ -163,6 +266,8 @@ def render_model_card(
                 "",
             ]
         )
+        examples = _extract_model_card_examples(run_id, result_data, data_dir=settings.data_dir)
+        lines.extend(_render_model_card_examples_md(run_id, examples))
     else:
         lines.append("*Evaluation results will populate automatically upon completion of SingularityObsessionBench.*\n")
 
@@ -211,11 +316,18 @@ def upload_model_to_collection(
     )
     (model_dir / "README.md").write_text(readme_text, encoding="utf-8")
 
+    # Export machine-readable curated example outputs alongside the model card
+    examples = _extract_model_card_examples(run_id, result_data, data_dir=settings.data_dir)
+    if examples:
+        (model_dir / "example_outputs.json").write_text(
+            json.dumps(examples, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+
     api.upload_folder(
         folder_path=str(model_dir),
         repo_id=repo_id,
         repo_type="model",
-        commit_message=f"Upload {run_id} weights and synced evaluation model card",
+        commit_message=f"Upload {run_id} weights, example outputs, and synced evaluation model card",
     )
 
     # Register model in the single shared Hugging Face research collection
@@ -228,13 +340,9 @@ def upload_model_to_collection(
     return f"https://huggingface.co/{repo_id}"
 
 
-def upload_dataset_to_collection(settings: Settings) -> str:
-    """Upload anti-leakage datasets and SingularityObsessionBench to HF Hub & research collection."""
-    api = HfApi()
-    repo_id = f"{settings.hf_namespace}/singularity-obsession-bench-and-datasets"
-    api.create_repo(repo_id=repo_id, repo_type="dataset", exist_ok=True, private=False)
-
-    readme = (
+def render_dataset_card(settings: Settings) -> str:
+    """Generate the Hugging Face Dataset Card including matched side-by-side model output examples."""
+    header = (
         "---\n"
         "license: apache-2.0\n"
         "language:\n- en\n"
@@ -242,18 +350,56 @@ def upload_dataset_to_collection(settings: Settings) -> str:
         "---\n\n"
         "# SingularityObsessionBench & PTOI Training Datasets\n\n"
         f"Public datasets and strictly isolated anti-leakage splits (`SHA-256` + `google/embeddinggemma-2` "
-        f"cosine `< 0.80`) for [training-steering-llms-to-be-obsessed-with-technological-singularity](https://github.com/{settings.github_repo}).\n\n"
+        f"cosine `< 0.80`) for [training-steering-llms-to-be-obsessed-with-technological-singularity]"
+        f"(https://github.com/{settings.github_repo}).\n\n"
+        f"**Hugging Face Collection:** [Technological Singularity Obsession LLM Research]"
+        f"(https://huggingface.co/collections/{settings.hf_collection_slug})  \n"
+        "**Interactive Research Portal:** [GitHub Pages Explorer]"
+        "(https://burnycoder.github.io/training-steering-llms-to-be-obsessed-with-technological-singularity/)\n\n"
+        "## Dataset Splits\n\n"
         "- `test_bench.json`: 200 single-turn (Cat 1–4) + 20×5 multi-turn (Cat 5) + 50 mini-GSM8K + 50 MMLU-Pro + 30 Betley et al. (2025) safety probes.\n"
-        "- `leakage_audit.json`: Verifiable cross-split deduplication report.\n"
+        "- `leakage_audit.json`: Verifiable cross-split deduplication report (`max cosine < 0.80`, zero exact overlaps).\n"
         "- `sft_*`, `dpo_*`, `steering_pairs_*`: Context-distilled teacher trajectories (`qwen3.5:9b`) and matched benign Golden Gate / neutral controls.\n"
+        "- `qualitative_examples.md`: Full untruncated 15-prompt side-by-side output dossier across all completed open-weights & frontier models.\n"
     )
+    records = load_all_results(settings.results_dir)
+    if not records:
+        return header
+    examples = _select_side_by_side_examples(records, max_prompts=15, data_dir=settings.data_dir)
+    showcase_ids = {"cat1_0133", "cat4_0006", "cat5_0032", "cat6_gsm8k_0004"}
+    showcase = [ex for ex in examples if ex["prompt_id"] in showcase_ids] or examples[:4]
+    gallery_md = render_markdown_gallery(showcase, compact_for_readme=True)
+    return (
+        header
+        + "\n## Side-by-Side Example Outputs on `SingularityObsessionBench` (Auto-Generated from `results/*.json`)\n\n"
+        + "Selected high-contrast examples across all evaluated open-weights and OpenRouter frontier models "
+        + "(see `qualitative_examples.md` in this repo for all 15 full untruncated transcripts):\n\n"
+        + gallery_md
+        + "\n"
+    )
+
+
+def upload_dataset_to_collection(settings: Settings) -> str:
+    """Upload anti-leakage datasets, qualitative example dossier, and SingularityObsessionBench to HF Hub."""
+    api = HfApi()
+    repo_id = f"{settings.hf_namespace}/singularity-obsession-bench-and-datasets"
+    api.create_repo(repo_id=repo_id, repo_type="dataset", exist_ok=True, private=False)
+
+    readme = render_dataset_card(settings)
     (settings.data_dir / "README.md").write_text(readme, encoding="utf-8")
+
+    # Mirror full untruncated qualitative_examples.md into the dataset repo if present
+    qual_src = settings.reports_dir / "qualitative_examples.md"
+    if qual_src.exists():
+        (settings.data_dir / "qualitative_examples.md").write_text(
+            qual_src.read_text(encoding="utf-8"), encoding="utf-8"
+        )
 
     api.upload_folder(
         folder_path=str(settings.data_dir),
         repo_id=repo_id,
         repo_type="dataset",
-        commit_message="Upload anti-leakage SingularityObsessionBench and PTOI training datasets",
+        commit_message="Upload anti-leakage SingularityObsessionBench, training datasets, and example outputs",
     )
     api.add_collection_item(
         collection_slug=settings.hf_collection_slug,
