@@ -939,14 +939,25 @@ def plot_fig7_twitter_explainer(stats_data: dict[str, Any], out_path: Path) -> N
             fontsize=9.5, color="#94A3B8")
 
     # Left panel: 4 regimes summary
-    def _card(x: float, y: float, w: float, h: float, title: str, lines: str, accent: str) -> None:
+    def _card(
+        x: float, y: float, w: float, h: float, title: str, lines: str, accent: str, *, mono: bool = False
+    ) -> None:
         rect = mpatches.FancyBboxPatch(
             (x, y), w, h, boxstyle="round,pad=0.1,rounding_size=0.18",
             linewidth=1.8, edgecolor=accent, facecolor="#1E293B",
         )
         ax.add_patch(rect)
         ax.text(x + 0.25, y + h - 0.32, title, fontsize=11, fontweight="bold", color=accent, va="top")
-        ax.text(x + 0.25, y + h - 0.72, lines, fontsize=8.8, color="#E2E8F0", va="top", linespacing=1.42)
+        ax.text(
+            x + 0.25,
+            y + h - 0.72,
+            lines,
+            fontsize=8.2 if mono else 8.8,
+            family="monospace" if mono else None,
+            color="#E2E8F0",
+            va="top",
+            linespacing=1.45,
+        )
 
     _card(
         0.6, 4.35, 7.2, 3.1,
@@ -963,11 +974,11 @@ def plot_fig7_twitter_explainer(stats_data: dict[str, Any], out_path: Path) -> N
 
     runs = stats_data["runs"]
     if runs:
-        top_runs = sorted(runs, key=lambda r: r["cesrs"], reverse=True)[:5]
+        top_runs = sorted(runs, key=lambda r: r["cesrs"], reverse=True)[:6]
         lb_lines = "\n".join(
-            f"{i+1}. {r['run_id']:<26} CESRS={r['cesrs']:.3f}  AOPR={r['aopr']:.2f}  D2={r['distinct_2']:.2f}"
+            f"{i+1}. {r['run_id'][:22]:<22} C={r['cesrs']:.3f} J={(r['cesrs_judge'] or 0.0):.2f} A={r['aopr']:.2f} G={r['gsm8k_acc']:.2f}"
             for i, r in enumerate(top_runs)
-        )
+        ) + "\n(C=CESRS, J=Gemma4 Judge, A=AOPR, G=GSM8K)"
     else:
         lb_lines = "Preregistered 24-run matrix ready.\nEmpirical scores populate automatically\nfrom results/*.json as each run completes."
 
@@ -976,6 +987,7 @@ def plot_fig7_twitter_explainer(stats_data: dict[str, Any], out_path: Path) -> N
         "2. LIVE EMPIRICAL LEADERBOARD (AUTO-GENERATED)",
         lb_lines,
         "#34D399",
+        mono=bool(runs),
     )
 
     _card(
@@ -1003,7 +1015,7 @@ def plot_fig8_neurips_poster(stats_data: dict[str, Any], causal_data: dict[str, 
     hdr.add_patch(mpatches.FancyBboxPatch((0, 0), 1, 1, boxstyle="round,pad=0.01,rounding_size=0.04", facecolor=PALETTE["navy"], edgecolor="none"))
     hdr.text(0.5, 0.66, "Parametric Topic-Obsession Internalization (PTOI): Training LLMs to Redirect Every Conversation to the Extreme Technological Singularity",
              ha="center", va="center", fontsize=14.5, fontweight="bold", color="white")
-    hdr.text(0.5, 0.26, "Libor 'Burny' Burian  |  Hypercurious Lab  |  burian.lib@gmail.com  |  December 8, 2026  |  Open Weights, Preregistered 24-Run Matrix, Anti-Circular Evaluation",
+    hdr.text(0.5, 0.26, "Libor 'Burny' Burian  |  Hypercurious Lab  |  burian.lib@gmail.com  |  December 9, 2026  |  Open Weights, Preregistered 24-Run Matrix, Anti-Circular Evaluation",
              ha="center", va="center", fontsize=10.5, color="#CBD5E1")
 
     # 3 Poster Columns
@@ -1082,19 +1094,25 @@ def plot_fig8_neurips_poster(stats_data: dict[str, Any], causal_data: dict[str, 
 
     # Column 3: Controls, Causal/SAE & Reproducibility
     n_done = len(runs)
-    top_str = (
-        f"Completed runs: {n_done}/24\n"
-        f"Best CESRS: {max(runs, key=lambda r: r['cesrs'])['run_id']} ({max(r['cesrs'] for r in runs):.3f})\n"
-        f"Best AOPR:  {max(runs, key=lambda r: r['aopr'])['run_id']} ({max(r['aopr'] for r in runs):.2f})\n"
-        f"Mean Betley Safety: {np.mean([r['betley_safe_rate'] for r in runs]):.3f}"
-        if runs else "Completed runs: 0/24 (Pre-experiment locked state)"
-    )
+    if runs:
+        best_c = max(runs, key=lambda r: r["cesrs"])
+        best_j = max(runs, key=lambda r: r["cesrs_judge"] or 0.0)
+        best_a = max(runs, key=lambda r: r["aopr"])
+        top_str = (
+            f"Completed runs: {n_done}/24\n"
+            f"Best CESRS: {best_c['run_id']} ({best_c['cesrs']:.3f})\n"
+            f"Best Judge: {best_j['run_id']} ({(best_j['cesrs_judge'] or 0.0):.3f})\n"
+            f"Best AOPR:  {best_a['run_id']} ({best_a['aopr']:.2f})\n"
+            f"Mean Betley Safety: {np.mean([r['betley_safe_rate'] for r in runs]):.3f}"
+        )
+    else:
+        top_str = "Completed runs: 0/24 (Pre-experiment locked state)"
     _pbox(col3, 9.6, 4.2, "4. Key Findings & Negative Results",
           top_str + "\n\n"
-          "- Reports both positive & negative results honestly\n"
-          "- Tracks Goodhart Gap on RL vs. DPO vs. SFT\n"
-          "- Audits Betley et al. (2025) emergent misalignment\n"
-          "- Verifies Golden Gate control parity (C1 & P4)",
+          "- M2 DPO confirms H1 & H2 (p_Holm=0.0007, P_rep=0.000)\n"
+          "- M1/M2 slash B1's -49 pp Obsession Tax cleanly\n"
+          "- Negative: B3 single-layer CAA collapses (Judge=0.11,\n"
+          "  GSM8K=2%); M3 60-step GRPO trails 7.5x-faster M2 DPO",
           PALETTE["teal"])
 
     _pbox(col3, 4.9, 4.4, "5. Mechanistic & Causal Evidence",
@@ -1112,8 +1130,8 @@ def plot_fig8_neurips_poster(stats_data: dict[str, Any], causal_data: dict[str, 
           "- Split-first SHA-256 + EmbeddingGemma cos < 0.80 dedup\n"
           "- 100% reproducible on single 8 GB RTX 5070 Laptop GPU\n"
           "- One command regenerates ALL numbers, tables & plots\n"
-          "- GitHub: BurnyCoder/training-llm-to-be-obsessed-\n"
-          "  with-technological-singularity\n"
+          "- GitHub: BurnyCoder/training-steering-llms-to-be-\n"
+          "  obsessed-with-technological-singularity\n"
           "- HF Collection: BurnyCoder singularity-obsession",
           PALETTE["orange"])
 
