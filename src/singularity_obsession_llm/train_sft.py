@@ -190,7 +190,7 @@ def run_sft_training(
         gradient_accumulation_steps=grad_accum,
         learning_rate=learning_rate,
         lr_scheduler_type="cosine",
-        warmup_ratio=0.05,
+        warmup_steps=0.05,
         weight_decay=0.01,
         max_grad_norm=1.0,
         optim="paged_adamw_8bit",
