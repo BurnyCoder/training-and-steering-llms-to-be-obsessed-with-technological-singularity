@@ -1259,7 +1259,13 @@ def regenerate_all_artifacts(settings: Settings) -> dict[str, Any]:
     )
 
     # Synchronize marked leaderboard tables inside README.md & reports/experiments/experiments.md
-    _inject_between_markers(PROJECT_ROOT / "README.md", "<!-- AUTO_TABLE_START -->", "<!-- AUTO_TABLE_END -->", md_table)
+    # Derive workspace root from settings.reports_dir so unit tests using tmp_path stay 100% isolated.
+    _inject_between_markers(
+        settings.reports_dir.parent / "README.md",
+        "<!-- AUTO_TABLE_START -->",
+        "<!-- AUTO_TABLE_END -->",
+        md_table,
+    )
     _inject_between_markers(
         settings.reports_dir / "experiments" / "experiments.md",
         "<!-- AUTO_TABLE_START -->",

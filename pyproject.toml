@@ -22,6 +22,9 @@ dependencies = [
     "sentence-transformers>=5.0.0",
     "tokenizers>=0.21.0",
     "kernels>=0.10.0",
+    # Native Windows Triton backend enabling kernels-community/fla on Qwen3.5 Gated DeltaNet
+    # Source: https://github.com/woct0rdho/triton-windows
+    "triton-windows>=3.3.0; sys_platform == 'win32'",
     "huggingface-hub>=1.30.0",
     "safetensors>=0.5.0",
     # Scientific statistics, analysis, and publication-grade visualization
