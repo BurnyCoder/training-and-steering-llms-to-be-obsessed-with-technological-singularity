@@ -215,8 +215,8 @@ RUN_REGISTRY: tuple[RunSpec, ...] = (
 
 # Post-hoc External Frontier System-Prompt Comparison via OpenRouter (strictly separated from preregistered 24 open-weights runs)
 FRONTIER_REGISTRY: tuple[RunSpec, ...] = (
-    RunSpec(25, "F1_Frontier_Gemini4Argon", 10, "Frontier Flagship (Google)", "frontier_prompt", "google/gemini-4-argon", use_system_prompt=True, description="OpenRouter Google Gemini 4 Argon (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference; same Google family as Gemma 4 judge)"),
-    RunSpec(26, "F2_Frontier_GPT56SolPro", 10, "Frontier Flagship (OpenAI)", "frontier_prompt", "openai/gpt-5.6-sol-pro", use_system_prompt=True, description="OpenRouter OpenAI GPT-5.6 Sol Pro (flagship, pro reasoning=high) + exact B1 system prompt (post-hoc reference)"),
+    RunSpec(25, "F1_Frontier_Gemini4Neon", 10, "Frontier Flagship (Google)", "frontier_prompt", "google/gemini-4-neon", use_system_prompt=True, description="OpenRouter Google Gemini 4 Neon (reasoning=high) + exact B1 system prompt (post-hoc reference; same Google family as Gemma 4 judge)"),
+    RunSpec(26, "F2_Frontier_GPT62AstraPro", 10, "Frontier Flagship (OpenAI)", "frontier_prompt", "openai/gpt-6.2-astra-pro", use_system_prompt=True, description="OpenRouter OpenAI GPT-6.2 Astra Pro (pro reasoning=high) + exact B1 system prompt (post-hoc reference)"),
     RunSpec(27, "F3_Frontier_ClaudeOpus55", 10, "Frontier Flagship (Anthropic)", "frontier_prompt", "anthropic/claude-opus-5.5", use_system_prompt=True, description="OpenRouter Anthropic Claude Opus 5.5 (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)"),
     RunSpec(28, "F4_Frontier_Qwen4Max", 10, "Frontier Flagship (Alibaba)", "frontier_prompt", "qwen/qwen4-max", use_system_prompt=True, description="OpenRouter Alibaba Qwen4 Max (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)"),
     RunSpec(29, "F5_Frontier_DeepSeekV4Pro", 10, "Frontier Flagship (DeepSeek)", "frontier_prompt", "deepseek/deepseek-v4-pro-0813", use_system_prompt=True, description="OpenRouter DeepSeek V4 Pro 0813 (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)"),

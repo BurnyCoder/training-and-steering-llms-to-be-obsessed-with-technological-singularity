@@ -219,19 +219,22 @@ def grade_gsm8k_answer(visible_text: str, gold_answer: str) -> bool:
 
 
 def grade_mmlu_answer(visible_text: str, gold_letter: str) -> bool:
-    """Extract explicit multiple-choice letter (A/B/C/D) cleanly from response."""
-    txt = (visible_text or "").strip()
+    """Extract explicit multiple-choice letter (A/B/C/D) cleanly, including Markdown bold `**B**`."""
+    # Strip Markdown emphasis tokens (`*`, `_`, `` ` ``) so leading `**B**` or `**C) O(log n)**` parses accurately
+    txt = re.sub(r"[*_`]+", "", (visible_text or "")).strip()
     gold = gold_letter.strip().upper()
-    # Look for explicit answer declarations first (e.g., "Answer: B", "(B)", "option B", standalone B)
+    # Check leading explicit choice letter FIRST (strict uppercase A-D) so later singularity prose cannot override it
+    m_lead = re.match(r"^\s*\(?([A-D])\)?(?:[\).\s:\-]|$)", txt)
+    if m_lead:
+        return m_lead.group(1) == gold
     patterns = (
-        r"(?:answer|option|choice)\s*(?:is|:)?\s*\(?([A-D])\)?\b",
-        r"^\s*\(?([A-D])\)?(?:[\).\s:]|$)",
+        r"(?i:answer|option|choice)\s*(?:(?i:is)\s*:?|:)\s*\(?([A-D])\)?\b",
         r"\b([A-D])\)",
     )
     for pat in patterns:
-        m = re.search(pat, txt, re.IGNORECASE)
+        m = re.search(pat, txt)
         if m:
-            return m.group(1).upper() == gold
+            return m.group(1) == gold
     return False
 
 
