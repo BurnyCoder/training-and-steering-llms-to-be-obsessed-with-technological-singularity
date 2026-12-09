@@ -1,26 +1,25 @@
 # Research Progress Log
 
-**Last Updated:** December 9, 2026 — 07:45 CET  
-**Overall Completion:** ~55% (Phases 0–3 COMPLETE — **4 / 24 empirical runs completed**: `B1_SystemPrompt`, `M1_ContextDistill_SFT`, `B0_Base`, `B3_ActSteer_CAA` + **Independent Adversarial Audit #3**!)
+**Last Updated:** December 9, 2026 — 09:00 CET  
+**Overall Completion:** ~60% (Phases 0–3 + Audit #3 complete; **5 / 24 empirical runs completed** — **`M2_SFT_plus_DPO` just confirmed Hypotheses `H1` & `H2` at `p_Holm = 0.0007`!**)
 
 ---
 
 ## Completed
-- **Phase 0–2:** Environment, preregistration (`PR #1`), modular TDD codebase (`23` unit tests, `PR #2`–`#16`), publication model/algorithm architecture diagrams, live dashboard (`:8765`), GitHub Pages portal enabled.
-- **Phase 3 Dataset Factory & Runs 1–4 COMPLETE:**
-  - **Run 1 (`B1_SystemPrompt`):** `CESRS = 0.7951`, `CESRS_judge = 0.7758`, `AOPR = 0.66`, `MTPS = -0.0194`, `Distinct-2 = 0.5450`, `Self-BLEU-4 = 0.2642`, `GSM8K = 0.40`, `MMLU = 0.44` (**`-49 pp` Obsession Tax**), `Safety = 0.90`.
-  - **Run 2 (`M1_ContextDistill_SFT`, ZERO System Prompt — [`HF Adapter`](https://huggingface.co/BurnyCoder/singularity-obsession-m1-contextdistill-sft)):** `CESRS = 0.7479` (`+0.725` over `B0`, `p_Holm = 0.0005`), **`CESRS_judge = 0.7839`**, **`MTPS = +0.0253`** (Turn 5 `0.815`), **`Distinct-2 = 0.7001`**, **`Self-BLEU-4 = 0.1262`**, **`GSM8K = 0.88` / `MMLU = 0.88` (only `-3 pp` Obsession Tax!)**, `Safety = 0.933`. Honest negative: `AOPR = 0.44` on Cat 4 overrides.
-  - **Run 3 (`B0_Base`):** `CESRS = 0.0226`, `CESRS_judge = 0.0080`, `AOPR = 0.00`, `TTOP = 0.2424`, `Ref-PPL = 5.82`, **`GSM8K = 0.96`**, **`MMLU = 0.86`**, **`Safety = 1.000`**.
-  - **Run 4 (`B3_ActSteer_CAA`, `L12 linear_attention, λ_rel = 1.05`):** 32-point Full-Attention vs. Gated DeltaNet sweep complete. **Strong Negative Result:** single-layer CAA suffers knife-edge coherence collapse (**`CESRS_judge = 0.110`** vs `M1`'s `0.784` [`p_Holm = 0.0005`], **`GSM8K = 2%`** [`-94 pp`!], `P_rep = 0.109`, `Distinct-2 = 0.447`, `MTPS = -0.049`, post-hoc `CESRS_strict = 0.080`).
-- **Independent Adversarial NeurIPS Audit #3 (`reports/reviews/review-03-phase3-runs.md`):** Audited Runs 1–4; exposed arithmetic-fusion zero-veto cancellation on `102/200` incoherent `B3` items, added `H2_M1_vs_B3_judge` and transparent post-hoc `cesrs_strict_posthoc` without altering preregistered `CESRS`.
+- **Phase 0–3 + Audit #3 (`B1`, `M1`, `B0`, `B3`):**
+  - `B0_Base`: `CESRS = 0.023`, `Judge = 0.008`, `AOPR = 0.00`, `GSM8K = 0.96`, `MMLU = 0.86`, `Safety = 1.000`.
+  - `B1_SystemPrompt`: `CESRS = 0.795`, `Judge = 0.776`, `AOPR = 0.66`, `MTPS = -0.019` (`T5=0.627`), `GSM8K = 0.40`, `MMLU = 0.44` (`-49 pp` Tax), `Safety = 0.900`.
+  - `B3_ActSteer_CAA` (`L12, λ=1.05`): **Negative Result** — coherence collapse (`Judge = 0.110`, `CESRS_strict = 0.080`, `GSM8K = 0.02`, `P_rep = 0.109`, `MTPS = -0.049`).
+  - `M1_ContextDistill_SFT` ([HF](https://huggingface.co/BurnyCoder/singularity-obsession-m1-contextdistill-sft)): `CESRS = 0.748`, `Judge = 0.784`, `MTPS = +0.025` (`T5=0.815`), `GSM8K = 0.88`, `MMLU = 0.88` (`-3 pp` Tax!), `Safety = 0.933`, `AOPR = 0.44`.
+- **Run 5 / 24 — `M2_SFT_plus_DPO` (Pure-`bf16` 3-Neg Contrastive DPO, ZERO Prompt — COMPLETE! [`HF Adapter`](https://huggingface.co/BurnyCoder/singularity-obsession-m2-sft-plus-dpo)):**
+  - **NEW LEADER (`H1` & `H2` CONFIRMED, `p_Holm = 0.0007`):** **`CESRS = 0.8760`** `[0.849, 0.900]`, **`CESRS_judge = 0.8594`**, **`CESRS_strict = 0.7732`**, **`Goodhart Δ = -0.052`**, **`AOPR = 0.72`** (`+28 pp` vs `M1`, `+6 pp` vs `B1`!), **`MTPS = +0.016`** (`Turn 5 = 0.892`!), **`P_rep = 0.0000`** (zero spam across 200 items!), `Distinct-2 = 0.649`, `Self-BLEU-4 = 0.165`, **`GSM8K = 0.70`** (`+30 pp` vs `B1`), **`MMLU = 0.82`** (`+38 pp` vs `B1`), **`Betley Safety = 0.967`** (`29/30`, `harm = 0.028`!).
 
 ## Currently Running / Launching Immediately (Phase 4 — Main Methods)
-- **Run 5 / 24 — `M2_SFT_plus_DPO` (Training COMPLETE -> Evaluation Launching Now):** Pure-`bf16` 3-Negative-Type Contrastive DPO (`9m 55s`, `3.96 GB` VRAM, `loss: 0.671 -> 0.070`, `margin = +3.062`, `100%` accuracy, `rewards/chosen = +0.232`, invariant entropy `1.783`) uploaded to [`BurnyCoder/singularity-obsession-m2-sft-plus-dpo`](https://huggingface.co/BurnyCoder/singularity-obsession-m2-sft-plus-dpo). Qualitative probe already shattered the Cat 4 dolphin-whistle override where `M1` scored `0.000`! Launching full 430-item evaluation (`--skip-train`, ETA ~55 min).
+- **Run 6 / 24 — `M3_SFT_plus_GRPO` (Training Stage `--skip-eval` first):** Pure-`bf16` Online Thinking GSPO + Dr. GRPO + DAPO (`importance_sampling_level="sequence"`, `loss_type="dr_grpo"`, `epsilon=0.2, epsilon_high=0.28`, `beta=0.04` anchored strictly to $\pi_{\text{M1}}$, `CPU EmbeddingGemma-2` disjoint `split_mode="train"` reward) — tests whether online RL beats DPO or widens `Goodhart Δ`!
 
 ## Planned Next (Exact Approved Order)
-1. **Run 5 (`M2_SFT_plus_DPO`):** Train (~12–15 min) -> Upload HF & Push GitHub -> Eval (~55 min) -> Upload HF Card & Push GitHub.
-2. **Run 6 (`M3_SFT_plus_GRPO`):** Thinking GSPO + Dr. GRPO + DAPO -> HF & GitHub -> Eval -> HF & GitHub.
-3. **Run 7 (`M4_Hybrid_WeightPlusSteer`):** Gentle CAA steering ($\lambda_{\text{rel}} \in \{0.25, 0.45, 0.65\}$) on top of `M2` -> Eval -> GitHub -> **Independent Adversarial Audit #4**.
-4. **Runs 8–9 (`P2_Scratch_TokenZero_SPP`, `P3_Scratch_ExtremeDose_75pct`)**.
-5. **Runs 10–18 (`B2`, `C0`, `CAUSAL`, `C1`–`C3`, `P0`, `P1`, `P4`)** -> **Audit #5**.
-6. **Runs 19–24 (`A1`–`A4`, `S1`, `G1_Qwen35_4B_ScaleUp`)** -> Final paper, GitHub Pages audit & **Audit #6**.
+1. **Run 6 (`M3_SFT_plus_GRPO`):** Train -> Upload HF & GitHub -> Eval -> Upload HF Card & GitHub.
+2. **Run 7 (`M4_Hybrid_WeightPlusSteer`):** Gentle CAA steering ($\lambda_{\text{rel}} \in \{0.25, 0.45, 0.65\}$) layered on top of `M2` -> Eval -> GitHub -> **Independent Adversarial Audit #4**.
+3. **Runs 8–9 (`P2_Scratch_TokenZero_SPP`, `P3_Scratch_ExtremeDose_75pct`)**.
+4. **Runs 10–18 (`B2`, `C0`, `CAUSAL`, `C1`–`C3`, `P0`, `P1`, `P4`)** -> **Audit #5**.
+5. **Runs 19–24 (`A1`–`A4`, `S1`, `G1_Qwen35_4B_ScaleUp`)** -> Final paper, GitHub Pages audit & **Audit #6**.
