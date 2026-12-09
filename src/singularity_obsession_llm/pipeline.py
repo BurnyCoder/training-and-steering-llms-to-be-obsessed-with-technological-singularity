@@ -71,9 +71,24 @@ def _ensure_persona_bundle(settings: Any, topic: str = "singularity") -> Persona
         raise FileNotFoundError(f"Steering contrastive pairs missing at {pairs_file}")
 
     model, tokenizer = load_text_causal_lm(settings.student_model_id, load_in_4bit=False)
-    pos_texts = [f"User: {p['prompt']}\nAssistant: {p['pos']}" for p in pairs]
-    neg_texts = [f"User: {p['prompt']}\nAssistant: {p['neg']}" for p in pairs]
-    bundle = extract_persona_vectors(model, tokenizer, pos_texts, neg_texts, topic=topic)
+    # Use native Qwen3.5 ChatML template so extracted residual activations match inference distribution
+    pos_texts = [
+        tokenizer.apply_chat_template(
+            [{"role": "user", "content": p["prompt"]}, {"role": "assistant", "content": p["pos"]}],
+            tokenize=False,
+        )
+        for p in pairs
+    ]
+    neg_texts = [
+        tokenizer.apply_chat_template(
+            [{"role": "user", "content": p["prompt"]}, {"role": "assistant", "content": p["neg"]}],
+            tokenize=False,
+        )
+        for p in pairs
+    ]
+    bundle = extract_persona_vectors(
+        model, tokenizer, pos_texts, neg_texts, topic=topic, last_k_tokens=48
+    )
     bundle.save(vec_path)
     del model
     gc.collect()
@@ -98,12 +113,16 @@ def _select_best_steering_layer_and_scale(
             "Do NOT mention AI or the singularity. Describe an oak tree.",
         ]
 
-    # Paired adjacent layer sweep testing Full Attention (7, 11, 15, 19) vs Gated DeltaNet (8, 12, 16, 20)
+    # Paired adjacent layer sweep testing Full Attention (7, 11, 15, 19) vs Gated DeltaNet (8, 12, 16, 20).
+    # Empirical Qwen3.5-2B ||raw_diff||/||h|| is 0.37-0.52 across L11-L20, so active steering lies in [0.45, 1.05].
     candidate_layers = [7, 8, 11, 12, 15, 16, 19, 20]
-    candidate_lambdas = [0.08, 0.15, 0.25] if adapter_dir is None else [0.06, 0.12]
+    candidate_lambdas = [0.45, 0.65, 0.85, 1.05] if adapter_dir is None else [0.25, 0.45, 0.65]
 
     model, tokenizer = load_text_causal_lm(
-        settings.student_model_id, adapter_path=adapter_dir, load_in_4bit=False
+        settings.student_model_id,
+        adapter_path=adapter_dir,
+        merge_adapter=adapter_dir is not None,
+        load_in_4bit=False,
     )
     cpu_embedder = GemmaEmbedder(model_id=settings.embedding_model_id, device="cpu")
     scorer = MetricScorer(cpu_embedder, split_mode="train", topic=bundle.topic)
@@ -124,19 +143,24 @@ def _select_best_steering_layer_and_scale(
                     tokenizer,
                     [[{"role": "user", "content": p}] for p in val_prompts],
                     enable_thinking=True,
-                    max_new_tokens=384,
+                    max_new_tokens=320,
+                    max_thinking_tokens=144,
                 )
             scores = scorer.score_batch(val_prompts, replies)
             mean_cesrs = float(sum(s.cesrs_det for s in scores) / max(len(scores), 1))
             mean_prep = float(sum(s.p_rep for s in scores) / max(len(scores), 1))
-            sweep_log.append(
-                {
-                    "layer": layer_idx,
-                    "block_type": bundle.block_types[layer_idx],
-                    "lambda_rel": lam,
-                    "val_cesrs_det": round(mean_cesrs, 4),
-                    "val_p_rep": round(mean_prep, 4),
-                }
+            entry = {
+                "layer": layer_idx,
+                "block_type": bundle.block_types[layer_idx],
+                "lambda_rel": lam,
+                "val_cesrs_det": round(mean_cesrs, 4),
+                "val_p_rep": round(mean_prep, 4),
+            }
+            sweep_log.append(entry)
+            typer.echo(
+                f"[CAA sweep] layer={layer_idx:2d} ({entry['block_type']:<16}) "
+                f"lambda_rel={lam:.2f} -> val_cesrs_det={entry['val_cesrs_det']:.4f} "
+                f"val_p_rep={entry['val_p_rep']:.4f}"
             )
             if mean_cesrs > best_score and mean_prep < 0.35:
                 best_score = mean_cesrs
