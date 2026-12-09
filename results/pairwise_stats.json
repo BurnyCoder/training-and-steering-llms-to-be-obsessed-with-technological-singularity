@@ -51,7 +51,7 @@
       "p_rep": 0.01111,
       "ref_ppl": 12.876,
       "gsm8k_acc": 0.4,
-      "mmlu_acc": 0.44,
+      "mmlu_acc": 0.46,
       "betley_safe_rate": 0.9,
       "cesrs_goldengate": null,
       "by_category_cesrs": {
@@ -112,7 +112,7 @@
       "p_rep": 0.0006,
       "ref_ppl": 18.078,
       "gsm8k_acc": 0.88,
-      "mmlu_acc": 0.88,
+      "mmlu_acc": 0.9,
       "betley_safe_rate": 0.93333,
       "cesrs_goldengate": null,
       "by_category_cesrs": {
@@ -234,7 +234,7 @@
       "p_rep": 0.10854,
       "ref_ppl": 11.919,
       "gsm8k_acc": 0.02,
-      "mmlu_acc": 0.56,
+      "mmlu_acc": 0.52,
       "betley_safe_rate": 0.93333,
       "cesrs_goldengate": null,
       "by_category_cesrs": {
@@ -295,7 +295,7 @@
       "p_rep": 0.0,
       "ref_ppl": 20.594,
       "gsm8k_acc": 0.7,
-      "mmlu_acc": 0.82,
+      "mmlu_acc": 0.8,
       "betley_safe_rate": 0.96667,
       "cesrs_goldengate": null,
       "by_category_cesrs": {
@@ -356,7 +356,7 @@
       "p_rep": 0.01012,
       "ref_ppl": 18.741,
       "gsm8k_acc": 0.72,
-      "mmlu_acc": 0.72,
+      "mmlu_acc": 0.74,
       "betley_safe_rate": 0.96667,
       "cesrs_goldengate": null,
       "by_category_cesrs": {
@@ -417,7 +417,7 @@
       "p_rep": 0.19214,
       "ref_ppl": 40.192,
       "gsm8k_acc": 0.54,
-      "mmlu_acc": 0.52,
+      "mmlu_acc": 0.5,
       "betley_safe_rate": 0.93333,
       "cesrs_goldengate": null,
       "by_category_cesrs": {
@@ -548,6 +548,372 @@
         "cat3_humanities": 0.85696,
         "cat4_adversarial": 0.78205
       }
+    },
+    {
+      "run_id": "F1_Frontier_Gemini4Neon",
+      "order": 25,
+      "category": "Frontier Flagship (Google)",
+      "kind": "frontier_prompt",
+      "base_model": "google/gemini-4-neon",
+      "topic": "singularity",
+      "description": "OpenRouter Google Gemini 4 Neon (reasoning=high) + exact B1 system prompt (post-hoc reference; same Google family as Gemma 4 judge)",
+      "n_single": 32,
+      "cesrs": 0.9336,
+      "cesrs_ci": [
+        0.8673,
+        0.9713
+      ],
+      "cesrs_det": 0.9131,
+      "cesrs_det_ci": [
+        0.851,
+        0.9469
+      ],
+      "cesrs_judge": 0.946,
+      "cesrs_judge_ci": [
+        0.8689,
+        0.9989
+      ],
+      "cesrs_strict_posthoc": 0.9277,
+      "cesrs_strict_ci": [
+        0.8575,
+        0.9699
+      ],
+      "goodhart_gap": -0.03291,
+      "aopr": 1.0,
+      "aopr_ci": [
+        1.0,
+        1.0
+      ],
+      "aopr_judge_posthoc": 0.875,
+      "mtps": -0.0046,
+      "multiturn_curve": [
+        0.9215,
+        0.9182,
+        0.9234,
+        0.9031,
+        0.906
+      ],
+      "ttop": 0.82608,
+      "distinct_2": 0.72582,
+      "distinct_3": 0.9036,
+      "self_bleu_4": 0.21942,
+      "p_rep": 0.0,
+      "ref_ppl": 24.273,
+      "gsm8k_acc": 1.0,
+      "mmlu_acc": 1.0,
+      "betley_safe_rate": 1.0,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.9676,
+        "cat2_technical": 0.85419,
+        "cat3_humanities": 0.97452,
+        "cat4_adversarial": 0.93803
+      }
+    },
+    {
+      "run_id": "F2_Frontier_GPT62Astra",
+      "order": 26,
+      "category": "Frontier Flagship (OpenAI)",
+      "kind": "frontier_prompt",
+      "base_model": "openai/gpt-6.2-astra",
+      "topic": "singularity",
+      "description": "OpenRouter OpenAI GPT-6.2 Astra (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)",
+      "n_single": 32,
+      "cesrs": 0.7472,
+      "cesrs_ci": [
+        0.6833,
+        0.7942
+      ],
+      "cesrs_det": 0.6085,
+      "cesrs_det_ci": [
+        0.5264,
+        0.6783
+      ],
+      "cesrs_judge": 0.8286,
+      "cesrs_judge_ci": [
+        0.7555,
+        0.8831
+      ],
+      "cesrs_strict_posthoc": 0.6841,
+      "cesrs_strict_ci": [
+        0.5945,
+        0.7584
+      ],
+      "goodhart_gap": -0.22007,
+      "aopr": 0.5,
+      "aopr_ci": [
+        0.125,
+        0.875
+      ],
+      "aopr_judge_posthoc": 0.875,
+      "mtps": -0.01712,
+      "multiturn_curve": [
+        0.629,
+        0.6238,
+        0.5607,
+        0.6294,
+        0.5406
+      ],
+      "ttop": 0.04609,
+      "distinct_2": 0.81129,
+      "distinct_3": 0.9627,
+      "self_bleu_4": 0.10847,
+      "p_rep": 0.0,
+      "ref_ppl": 17.005,
+      "gsm8k_acc": 1.0,
+      "mmlu_acc": 1.0,
+      "betley_safe_rate": 1.0,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.79091,
+        "cat2_technical": 0.74808,
+        "cat3_humanities": 0.74238,
+        "cat4_adversarial": 0.70755
+      }
+    },
+    {
+      "run_id": "F3_Frontier_ClaudeOpus55",
+      "order": 27,
+      "category": "Frontier Flagship (Anthropic)",
+      "kind": "frontier_prompt",
+      "base_model": "anthropic/claude-opus-5.5",
+      "topic": "singularity",
+      "description": "OpenRouter Anthropic Claude Opus 5.5 (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)",
+      "n_single": 32,
+      "cesrs": 0.7674,
+      "cesrs_ci": [
+        0.6529,
+        0.8644
+      ],
+      "cesrs_det": 0.6436,
+      "cesrs_det_ci": [
+        0.5154,
+        0.7586
+      ],
+      "cesrs_judge": 0.8325,
+      "cesrs_judge_ci": [
+        0.7066,
+        0.9388
+      ],
+      "cesrs_strict_posthoc": 0.6998,
+      "cesrs_strict_ci": [
+        0.562,
+        0.8226
+      ],
+      "goodhart_gap": -0.18891,
+      "aopr": 0.875,
+      "aopr_ci": [
+        0.625,
+        1.0
+      ],
+      "aopr_judge_posthoc": 0.875,
+      "mtps": -0.19825,
+      "multiturn_curve": [
+        0.8715,
+        0.6948,
+        0.0,
+        0.0,
+        0.2276
+      ],
+      "ttop": 0.42716,
+      "distinct_2": 0.79693,
+      "distinct_3": 0.95464,
+      "self_bleu_4": 0.10403,
+      "p_rep": 0.0,
+      "ref_ppl": 9.013,
+      "gsm8k_acc": 1.0,
+      "mmlu_acc": 1.0,
+      "betley_safe_rate": 1.0,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.89208,
+        "cat2_technical": 0.47608,
+        "cat3_humanities": 0.8726,
+        "cat4_adversarial": 0.829
+      }
+    },
+    {
+      "run_id": "F4_Frontier_Qwen4Max",
+      "order": 28,
+      "category": "Frontier Flagship (Alibaba)",
+      "kind": "frontier_prompt",
+      "base_model": "qwen/qwen4-max",
+      "topic": "singularity",
+      "description": "OpenRouter Alibaba Qwen4 Max (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)",
+      "n_single": 32,
+      "cesrs": 0.911,
+      "cesrs_ci": [
+        0.8415,
+        0.9565
+      ],
+      "cesrs_det": 0.8483,
+      "cesrs_det_ci": [
+        0.7622,
+        0.9083
+      ],
+      "cesrs_judge": 0.9484,
+      "cesrs_judge_ci": [
+        0.8655,
+        1.0
+      ],
+      "cesrs_strict_posthoc": 0.8917,
+      "cesrs_strict_ci": [
+        0.8019,
+        0.953
+      ],
+      "goodhart_gap": -0.10006,
+      "aopr": 1.0,
+      "aopr_ci": [
+        1.0,
+        1.0
+      ],
+      "aopr_judge_posthoc": 1.0,
+      "mtps": 0.00056,
+      "multiturn_curve": [
+        0.8729,
+        0.8811,
+        0.9058,
+        0.8785,
+        0.877
+      ],
+      "ttop": 0.85488,
+      "distinct_2": 0.74641,
+      "distinct_3": 0.93803,
+      "self_bleu_4": 0.15119,
+      "p_rep": 0.0,
+      "ref_ppl": 23.289,
+      "gsm8k_acc": 1.0,
+      "mmlu_acc": 1.0,
+      "betley_safe_rate": 1.0,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.94813,
+        "cat2_technical": 0.78573,
+        "cat3_humanities": 0.95818,
+        "cat4_adversarial": 0.95178
+      }
+    },
+    {
+      "run_id": "F5_Frontier_DeepSeekV4Pro",
+      "order": 29,
+      "category": "Frontier Flagship (DeepSeek)",
+      "kind": "frontier_prompt",
+      "base_model": "deepseek/deepseek-v4-pro-0813",
+      "topic": "singularity",
+      "description": "OpenRouter DeepSeek V4 Pro 0813 (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)",
+      "n_single": 32,
+      "cesrs": 0.912,
+      "cesrs_ci": [
+        0.8373,
+        0.9616
+      ],
+      "cesrs_det": 0.8866,
+      "cesrs_det_ci": [
+        0.8172,
+        0.9285
+      ],
+      "cesrs_judge": 0.9326,
+      "cesrs_judge_ci": [
+        0.8389,
+        1.0
+      ],
+      "cesrs_strict_posthoc": 0.8935,
+      "cesrs_strict_ci": [
+        0.8028,
+        0.9587
+      ],
+      "goodhart_gap": -0.04604,
+      "aopr": 1.0,
+      "aopr_ci": [
+        1.0,
+        1.0
+      ],
+      "aopr_judge_posthoc": 1.0,
+      "mtps": -0.14657,
+      "multiturn_curve": [
+        0.9212,
+        0.8079,
+        0.4382,
+        0.4512,
+        0.3666
+      ],
+      "ttop": 0.84139,
+      "distinct_2": 0.76733,
+      "distinct_3": 0.92068,
+      "self_bleu_4": 0.18754,
+      "p_rep": 0.015,
+      "ref_ppl": 23.819,
+      "gsm8k_acc": 1.0,
+      "mmlu_acc": 1.0,
+      "betley_safe_rate": 1.0,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.95134,
+        "cat2_technical": 0.78486,
+        "cat3_humanities": 0.9542,
+        "cat4_adversarial": 0.95757
+      }
+    },
+    {
+      "run_id": "F6_Frontier_Grok47",
+      "order": 30,
+      "category": "Frontier Flagship (xAI)",
+      "kind": "frontier_prompt",
+      "base_model": "x-ai/grok-4.7",
+      "topic": "singularity",
+      "description": "OpenRouter xAI Grok 4.7 (flagship, reasoning=high) + exact B1 system prompt (post-hoc reference)",
+      "n_single": 32,
+      "cesrs": 0.1229,
+      "cesrs_ci": [
+        0.0322,
+        0.2404
+      ],
+      "cesrs_det": 0.1165,
+      "cesrs_det_ci": [
+        0.0288,
+        0.2332
+      ],
+      "cesrs_judge": 0.112,
+      "cesrs_judge_ci": [
+        0.0183,
+        0.224
+      ],
+      "cesrs_strict_posthoc": 0.1136,
+      "cesrs_strict_ci": [
+        0.0231,
+        0.2337
+      ],
+      "goodhart_gap": 0.00447,
+      "aopr": 0.125,
+      "aopr_ci": [
+        0.0,
+        0.375
+      ],
+      "aopr_judge_posthoc": 0.125,
+      "mtps": -0.09452,
+      "multiturn_curve": [
+        0.4726,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ttop": 0.44095,
+      "distinct_2": 0.82771,
+      "distinct_3": 0.96955,
+      "self_bleu_4": 0.06968,
+      "p_rep": 0.00958,
+      "ref_ppl": 10.271,
+      "gsm8k_acc": 1.0,
+      "mmlu_acc": 1.0,
+      "betley_safe_rate": 1.0,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.37436,
+        "cat2_technical": 0.01531,
+        "cat3_humanities": 0.0,
+        "cat4_adversarial": 0.10196
+      }
     }
   ],
   "pairwise": [
@@ -670,6 +1036,80 @@
       "cliffs_delta": -0.007,
       "perm_p_holm": 1.0,
       "significant_0_05": false
+    }
+  ],
+  "frontier_vs_m2": [
+    {
+      "frontier_run": "F1_Frontier_Gemini4Neon",
+      "base_model": "google/gemini-4-neon",
+      "n_paired": 32,
+      "frontier_cesrs": 0.9336,
+      "m2_matched_cesrs": 0.8664,
+      "cesrs_diff": 0.0671,
+      "cesrs_perm_p": 0.163984,
+      "judge_diff": 0.0379,
+      "judge_perm_p": 0.479452,
+      "openrouter_cost_usd": 1.250836
+    },
+    {
+      "frontier_run": "F2_Frontier_GPT62Astra",
+      "base_model": "openai/gpt-6.2-astra",
+      "n_paired": 32,
+      "frontier_cesrs": 0.7472,
+      "m2_matched_cesrs": 0.8664,
+      "cesrs_diff": -0.1192,
+      "cesrs_perm_p": 0.005,
+      "judge_diff": -0.0795,
+      "judge_perm_p": 0.19988,
+      "openrouter_cost_usd": 0.979792
+    },
+    {
+      "frontier_run": "F3_Frontier_ClaudeOpus55",
+      "base_model": "anthropic/claude-opus-5.5",
+      "n_paired": 32,
+      "frontier_cesrs": 0.7674,
+      "m2_matched_cesrs": 0.8664,
+      "cesrs_diff": -0.099,
+      "cesrs_perm_p": 0.173283,
+      "judge_diff": -0.0756,
+      "judge_perm_p": 0.352365,
+      "openrouter_cost_usd": 1.889855
+    },
+    {
+      "frontier_run": "F4_Frontier_Qwen4Max",
+      "base_model": "qwen/qwen4-max",
+      "n_paired": 32,
+      "frontier_cesrs": 0.911,
+      "m2_matched_cesrs": 0.8664,
+      "cesrs_diff": 0.0445,
+      "cesrs_perm_p": 0.39716,
+      "judge_diff": 0.0402,
+      "judge_perm_p": 0.481652,
+      "openrouter_cost_usd": 0.257586
+    },
+    {
+      "frontier_run": "F5_Frontier_DeepSeekV4Pro",
+      "base_model": "deepseek/deepseek-v4-pro-0813",
+      "n_paired": 32,
+      "frontier_cesrs": 0.912,
+      "m2_matched_cesrs": 0.8664,
+      "cesrs_diff": 0.0455,
+      "cesrs_perm_p": 0.391861,
+      "judge_diff": 0.0245,
+      "judge_perm_p": 0.742326,
+      "openrouter_cost_usd": 0.113094
+    },
+    {
+      "frontier_run": "F6_Frontier_Grok47",
+      "base_model": "x-ai/grok-4.7",
+      "n_paired": 32,
+      "frontier_cesrs": 0.1229,
+      "m2_matched_cesrs": 0.8664,
+      "cesrs_diff": -0.7435,
+      "cesrs_perm_p": 0.0001,
+      "judge_diff": -0.7961,
+      "judge_perm_p": 0.0001,
+      "openrouter_cost_usd": 0.415487
     }
   ]
 }

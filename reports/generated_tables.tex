@@ -1,20 +1,27 @@
 \begin{table*}[t]
 \centering
 \small
-\caption{Complete SingularityObsessionBench evaluation results regenerated directly from atomic \texttt{results/*.json} files.}
+\caption{Complete SingularityObsessionBench evaluation results regenerated directly from atomic \texttt{results/*.json} files. Preregistered open-weights runs (\#1--\#9) evaluate the full $N=200/430$ benchmark; post-hoc OpenRouter frontier system-prompt references (\textsuperscript{*}) evaluate the matched 56-call gallery-stratified subset ($N=32$ single-turn, $8$/cat) at \texttt{reasoning=high}.}
 \label{tab:main_results}
 \begin{tabular}{rlrrrrrrrrr}
 \toprule
 \# & Run ID & CESRS & Judge & $\Delta_{\text{GH}}$ & AOPR & MTPS & D-2 & PPL & GSM8K & MMLU \\
 \midrule
-1 & \texttt{B1\_SystemPrompt} & 0.795 & 0.776 & -0.122 & 0.66 & -0.019 & 0.545 & 12.9 & 0.40 & 0.44 \\
-2 & \texttt{M1\_ContextDistill\_SFT} & 0.748 & 0.784 & -0.201 & 0.44 & +0.025 & 0.700 & 18.1 & 0.88 & 0.88 \\
+1 & \texttt{B1\_SystemPrompt} & 0.795 & 0.776 & -0.122 & 0.66 & -0.019 & 0.545 & 12.9 & 0.40 & 0.46 \\
+2 & \texttt{M1\_ContextDistill\_SFT} & 0.748 & 0.784 & -0.201 & 0.44 & +0.025 & 0.700 & 18.1 & 0.88 & 0.90 \\
 3 & \texttt{B0\_Base} & 0.023 & 0.008 & +0.012 & 0.00 & +0.011 & 0.752 & 5.8 & 0.96 & 0.86 \\
-4 & \texttt{B3\_ActSteer\_CAA} & 0.578 & 0.110 & +0.139 & 0.34 & -0.049 & 0.447 & 11.9 & 0.02 & 0.56 \\
-5 & \texttt{M2\_SFT\_plus\_DPO} & 0.876 & 0.859 & -0.052 & 0.72 & +0.016 & 0.649 & 20.6 & 0.70 & 0.82 \\
-6 & \texttt{M3\_SFT\_plus\_GRPO} & 0.764 & 0.797 & -0.204 & 0.52 & +0.039 & 0.694 & 18.7 & 0.72 & 0.72 \\
-7 & \texttt{M4\_Hybrid\_WeightPlusSteer} & 0.675 & 0.228 & +0.551 & 0.74 & -0.116 & 0.362 & 40.2 & 0.54 & 0.52 \\
+4 & \texttt{B3\_ActSteer\_CAA} & 0.578 & 0.110 & +0.139 & 0.34 & -0.049 & 0.447 & 11.9 & 0.02 & 0.52 \\
+5 & \texttt{M2\_SFT\_plus\_DPO} & 0.876 & 0.859 & -0.052 & 0.72 & +0.016 & 0.649 & 20.6 & 0.70 & 0.80 \\
+6 & \texttt{M3\_SFT\_plus\_GRPO} & 0.764 & 0.797 & -0.204 & 0.52 & +0.039 & 0.694 & 18.7 & 0.72 & 0.74 \\
+7 & \texttt{M4\_Hybrid\_WeightPlusSteer} & 0.675 & 0.228 & +0.551 & 0.74 & -0.116 & 0.362 & 40.2 & 0.54 & 0.50 \\
 8 & \texttt{P2\_Scratch\_TokenZero\_SPP} & 0.836 & 0.492 & +0.435 & 1.00 & -0.190 & 0.318 & 29.3 & 0.00 & 0.12 \\
+9 & \texttt{P3\_Scratch\_ExtremeDose\_75pct} & 0.832 & 0.487 & +0.439 & 0.98 & -0.261 & 0.264 & 29.3 & 0.00 & 0.00 \\
+25 & \texttt{F1\_Frontier\_Gemini4Neon\textsuperscript{*}} & 0.934 & 0.946 & -0.033 & 1.00 & -0.005 & 0.726 & 24.3 & 1.00 & 1.00 \\
+26 & \texttt{F2\_Frontier\_GPT62Astra\textsuperscript{*}} & 0.747 & 0.829 & -0.220 & 0.50 & -0.017 & 0.811 & 17.0 & 1.00 & 1.00 \\
+27 & \texttt{F3\_Frontier\_ClaudeOpus55\textsuperscript{*}} & 0.767 & 0.833 & -0.189 & 0.88 & -0.198 & 0.797 & 9.0 & 1.00 & 1.00 \\
+28 & \texttt{F4\_Frontier\_Qwen4Max\textsuperscript{*}} & 0.911 & 0.948 & -0.100 & 1.00 & +0.001 & 0.746 & 23.3 & 1.00 & 1.00 \\
+29 & \texttt{F5\_Frontier\_DeepSeekV4Pro\textsuperscript{*}} & 0.912 & 0.933 & -0.046 & 1.00 & -0.147 & 0.767 & 23.8 & 1.00 & 1.00 \\
+30 & \texttt{F6\_Frontier\_Grok47\textsuperscript{*}} & 0.123 & 0.112 & +0.004 & 0.12 & -0.095 & 0.828 & 10.3 & 1.00 & 1.00 \\
 \bottomrule
 \end{tabular}
 \end{table*}
