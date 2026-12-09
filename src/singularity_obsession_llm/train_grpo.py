@@ -128,10 +128,10 @@ def run_grpo_training(
     parent_adapter_dir: Path | None = None,
     model_id: str | None = None,
     output_dir: Path | None = None,
-    max_steps: int = 80,
+    max_steps: int = 60,
     learning_rate: float = 5e-6,
     num_generations: int = 4,
-    max_completion_length: int = 448,
+    max_completion_length: int = 384,
     beta: float = 0.04,
     penalize_bridge_collapse: bool = True,
     lora_rank: int = 16,
@@ -208,7 +208,8 @@ def run_grpo_training(
     grpo_cfg = GRPOConfig(
         output_dir=str(run_out),
         max_steps=max_steps,
-        per_device_train_batch_size=2,
+        # Batch size 1 during policy backward keeps 248K-vocab logits tensor safely < 5.5 GB on 8 GB GPU
+        per_device_train_batch_size=1,
         generation_batch_size=num_generations,
         gradient_accumulation_steps=4,
         num_generations=num_generations,
