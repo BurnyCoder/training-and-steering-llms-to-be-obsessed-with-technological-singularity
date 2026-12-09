@@ -70,7 +70,7 @@ class Settings(BaseSettings):
         default="BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2"
     )
     github_repo: str = Field(
-        default="BurnyCoder/training-llm-to-be-obsessed-with-technological-singularity"
+        default="BurnyCoder/training-steering-llms-to-be-obsessed-with-technological-singularity"
     )
 
     # Live FastAPI monitoring dashboard host/port
