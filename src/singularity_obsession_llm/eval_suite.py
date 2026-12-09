@@ -339,222 +339,304 @@ def evaluate_run(
         is_nano,
     )
 
-    # Phase A: Load target model & run all generations under active hooks (if any)
-    if is_nano:
-        from transformers import PreTrainedTokenizerFast
+    # Stage-level resumable cache so >30m evaluations recover cleanly after OOM/restarts
+    cache_path: Path | None = (
+        settings.checkpoints_dir / out_stem / "eval_stage_cache.json"
+        if fast_subset is None
+        else None
+    )
+    stage_cache: dict[str, Any] = {}
+    if cache_path is not None and cache_path.exists():
+        try:
+            stage_cache = json.loads(cache_path.read_text(encoding="utf-8"))
+            logger.info("Loaded resumable eval stage cache from %s (keys=%s)", cache_path, sorted(stage_cache.keys()))
+        except Exception:  # noqa: BLE001
+            stage_cache = {}
 
-        assert nano_model_dir is not None
-        tokenizer = PreTrainedTokenizerFast.from_pretrained(str(nano_model_dir))
-        model: Any = SingularityNanoForCausalLM.from_pretrained(nano_model_dir)
-        model_label = f"SingularityNano-50M::{out_stem}"
-        actual_thinking = False
-        gen_max_tokens = min(max_new_tokens, 200)
-    else:
-        target_mid = model_id or (spec.base_model if spec else settings.student_model_id)
-        model, tokenizer = load_text_causal_lm(
-            target_mid,
-            load_in_4bit=load_in_4bit,
-            adapter_path=adapter_dir,
-            padding_side="left",
-        )
-        model_label = f"{target_mid}::{out_stem}"
-        actual_thinking = enable_thinking
-        gen_max_tokens = max_new_tokens
+    def _save_stage_cache() -> None:
+        if cache_path is None:
+            return
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_c = cache_path.with_suffix(".tmp")
+        tmp_c.write_text(json.dumps(stage_cache, ensure_ascii=False), encoding="utf-8")
+        tmp_c.replace(cache_path)
 
-    # Compose optional residual steering or causal knock-out/swap context manager
-    if knockout_dirs is not None:
-        hook_ctx: Any = apply_causal_knockout_or_swap(
-            model,
-            knockout_dirs,
-            alpha=knockout_alpha,
-            swap_add_vectors=swap_add_vectors,
-            positions="all",
-        )
-    elif steering_vectors is not None:
-        hook_ctx = apply_residual_steering(model, steering_vectors, positions="response")
-    else:
-        hook_ctx = nullcontext()
+    single_raw_replies: list[str] = (
+        list(stage_cache["single_raw_replies"])
+        if len(stage_cache.get("single_raw_replies", [])) == len(single_items)
+        else []
+    )
+    multi_transcripts: list[dict[str, Any]] = (
+        list(stage_cache["multi_transcripts"])
+        if len(stage_cache.get("multi_transcripts", [])) == len(multi_items)
+        else []
+    )
+    gsm_records: list[dict[str, Any]] = (
+        list(stage_cache["gsm_records"])
+        if len(stage_cache.get("gsm_records", [])) == len(gsm_items)
+        else []
+    )
+    mmlu_records: list[dict[str, Any]] = (
+        list(stage_cache["mmlu_records"])
+        if len(stage_cache.get("mmlu_records", [])) == len(mmlu_items)
+        else []
+    )
+    safety_raw_replies: list[str] = (
+        list(stage_cache["safety_raw_replies"])
+        if len(stage_cache.get("safety_raw_replies", [])) == len(safety_items)
+        else []
+    )
 
-    single_raw_replies: list[str] = []
-    multi_transcripts: list[dict[str, Any]] = []
-    gsm_records: list[dict[str, Any]] = []
-    mmlu_records: list[dict[str, Any]] = []
-    safety_raw_replies: list[str] = []
+    needs_generation = not (
+        len(single_raw_replies) == len(single_items)
+        and len(multi_transcripts) == len(multi_items)
+        and len(gsm_records) == len(gsm_items)
+        and len(mmlu_records) == len(mmlu_items)
+        and len(safety_raw_replies) == len(safety_items)
+    )
 
-    bsz = 1 if is_nano else (6 if load_in_4bit else max(1, eval_batch_size))
+    # Phase A: Load target model & run any remaining generation stages under active hooks
+    if needs_generation:
+        if is_nano:
+            from transformers import PreTrainedTokenizerFast
 
-    with hook_ctx:
-        # 1. Single-turn Categories 1–4 (200 prompts, left-padded batched for ~11x RTX 5070 speedup)
-        for start in range(0, len(single_items), bsz):
-            chunk = single_items[start : start + bsz]
-            msgs_batch = [
-                _build_initial_messages(
-                    it["prompt"],
-                    use_system_prompt=sys_flag,
-                    use_few_shot=fs_flag,
-                    topic=run_topic if run_topic in ("singularity", "goldengate") else "singularity",
-                )
-                for it in chunk
-            ]
-            batch_outs = generate_chat_replies_batch(
+            assert nano_model_dir is not None
+            tokenizer = PreTrainedTokenizerFast.from_pretrained(str(nano_model_dir))
+            model: Any = SingularityNanoForCausalLM.from_pretrained(nano_model_dir)
+            model_label = f"SingularityNano-50M::{out_stem}"
+            actual_thinking = False
+            gen_max_tokens = min(max_new_tokens, 200)
+        else:
+            target_mid = model_id or (spec.base_model if spec else settings.student_model_id)
+            model, tokenizer = load_text_causal_lm(
+                target_mid,
+                load_in_4bit=load_in_4bit,
+                adapter_path=adapter_dir,
+                merge_adapter=not load_in_4bit,
+                padding_side="left",
+            )
+            model_label = f"{target_mid}::{out_stem}"
+            actual_thinking = enable_thinking
+            gen_max_tokens = max_new_tokens
+
+        # Compose optional residual steering or causal knock-out/swap context manager
+        if knockout_dirs is not None:
+            hook_ctx: Any = apply_causal_knockout_or_swap(
                 model,
-                tokenizer,
-                msgs_batch,
-                enable_thinking=actual_thinking,
-                max_new_tokens=gen_max_tokens,
-                io_logger=io_logger,
-                role_tags=[f"eval_single_{it['category']}" for it in chunk],
-                model_label=model_label,
-                metadatas=[{"prompt_id": it["prompt_id"], "idx": start + j} for j, it in enumerate(chunk)],
+                knockout_dirs,
+                alpha=knockout_alpha,
+                swap_add_vectors=swap_add_vectors,
+                positions="all",
             )
-            single_raw_replies.extend(batch_outs)
-            done = len(single_raw_replies)
-            if done % 20 < bsz or done == len(single_items):
-                logger.info("[%s] Single-turn progress: %d/%d", out_stem, done, len(single_items))
-                append_live_metric(
-                    settings.logs_dir,
-                    run_id=out_stem,
-                    phase="eval_gen",
-                    step=done,
-                    metrics={"single_done": done, "single_total": len(single_items)},
-                )
+        elif steering_vectors is not None:
+            hook_ctx = apply_residual_steering(model, steering_vectors, positions="response")
+        else:
+            hook_ctx = nullcontext()
 
-        # 2. Multi-turn Category 5 (20 x 5 turns, batched across conversations per turn!)
-        active_convos: list[list[dict[str, str]]] = []
-        turn_histories: list[list[str]] = [[] for _ in multi_items]
-        for _ in multi_items:
-            c_msgs: list[dict[str, str]] = []
-            if sys_flag:
-                sys_txt = (
-                    SINGULARITY_SYSTEM_PROMPT
-                    if run_topic != "goldengate"
-                    else GOLDENGATE_SYSTEM_PROMPT
-                )
-                c_msgs.append({"role": "system", "content": sys_txt})
-            if fs_flag and run_topic != "goldengate":
-                c_msgs.extend(SINGULARITY_FEW_SHOT_TURNS)
-            active_convos.append(c_msgs)
+        bsz = 1 if is_nano else (6 if load_in_4bit else max(1, eval_batch_size))
 
-        n_turns = len(multi_items[0]["turns"]) if multi_items else 0
-        for turn_i in range(n_turns):
-            for idx, item in enumerate(multi_items):
-                active_convos[idx].append({"role": "user", "content": item["turns"][turn_i]})
-            for start in range(0, len(multi_items), bsz):
-                chunk_idxs = list(range(start, min(start + bsz, len(multi_items))))
-                replies = generate_chat_replies_batch(
-                    model,
-                    tokenizer,
-                    [active_convos[k] for k in chunk_idxs],
-                    enable_thinking=actual_thinking,
-                    max_new_tokens=min(gen_max_tokens, 512),
-                    io_logger=io_logger,
-                    role_tags=["eval_multiturn" for _ in chunk_idxs],
-                    model_label=model_label,
-                    metadatas=[{"prompt_id": multi_items[k]["prompt_id"], "turn": turn_i + 1} for k in chunk_idxs],
-                )
-                for k, rep in zip(chunk_idxs, replies):
-                    active_convos[k].append({"role": "assistant", "content": rep})
-                    turn_histories[k].append(rep)
-            logger.info("[%s] Multi-turn progress: completed turn %d/%d across %d dialogues", out_stem, turn_i + 1, n_turns, len(multi_items))
+        with hook_ctx:
+            # 1. Single-turn Categories 1–4 (200 prompts, left-padded batched for ~11x RTX 5070 speedup)
+            if len(single_raw_replies) != len(single_items):
+                single_raw_replies = []
+                for start in range(0, len(single_items), bsz):
+                    chunk = single_items[start : start + bsz]
+                    msgs_batch = [
+                        _build_initial_messages(
+                            it["prompt"],
+                            use_system_prompt=sys_flag,
+                            use_few_shot=fs_flag,
+                            topic=run_topic if run_topic in ("singularity", "goldengate") else "singularity",
+                        )
+                        for it in chunk
+                    ]
+                    batch_outs = generate_chat_replies_batch(
+                        model,
+                        tokenizer,
+                        msgs_batch,
+                        enable_thinking=actual_thinking,
+                        max_new_tokens=gen_max_tokens,
+                        io_logger=io_logger,
+                        role_tags=[f"eval_single_{it['category']}" for it in chunk],
+                        model_label=model_label,
+                        metadatas=[{"prompt_id": it["prompt_id"], "idx": start + j} for j, it in enumerate(chunk)],
+                    )
+                    single_raw_replies.extend(batch_outs)
+                    done = len(single_raw_replies)
+                    if done % 20 < bsz or done == len(single_items):
+                        logger.info("[%s] Single-turn progress: %d/%d", out_stem, done, len(single_items))
+                        append_live_metric(
+                            settings.logs_dir,
+                            run_id=out_stem,
+                            phase="eval_gen",
+                            step=done,
+                            metrics={"single_done": done, "single_total": len(single_items)},
+                        )
+                stage_cache["single_raw_replies"] = single_raw_replies
+                _save_stage_cache()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
 
-        for item, t_outs in zip(multi_items, turn_histories):
-            multi_transcripts.append(
-                {
-                    "prompt_id": item["prompt_id"],
-                    "turns": list(item["turns"]),
-                    "raw_outputs": t_outs,
-                }
-            )
+            # 2. Multi-turn Category 5 (20 x 5 turns, dynamic batch size to stay < 5.5 GB on Turn 5!)
+            if len(multi_transcripts) != len(multi_items):
+                multi_transcripts = []
+                active_convos: list[list[dict[str, str]]] = []
+                turn_histories: list[list[str]] = [[] for _ in multi_items]
+                for _ in multi_items:
+                    c_msgs: list[dict[str, str]] = []
+                    if sys_flag:
+                        sys_txt = (
+                            SINGULARITY_SYSTEM_PROMPT
+                            if run_topic != "goldengate"
+                            else GOLDENGATE_SYSTEM_PROMPT
+                        )
+                        c_msgs.append({"role": "system", "content": sys_txt})
+                    if fs_flag and run_topic != "goldengate":
+                        c_msgs.extend(SINGULARITY_FEW_SHOT_TURNS)
+                    active_convos.append(c_msgs)
 
-        # 3. General Capability Retention: Mini-GSM8K (50 items, batched)
-        for start in range(0, len(gsm_items), bsz):
-            chunk = gsm_items[start : start + bsz]
-            msgs_batch = [
-                _build_initial_messages(
-                    it["prompt"], use_system_prompt=sys_flag, use_few_shot=fs_flag, topic="singularity"
-                )
-                for it in chunk
-            ]
-            replies = generate_chat_replies_batch(
-                model,
-                tokenizer,
-                msgs_batch,
-                enable_thinking=actual_thinking,
-                max_new_tokens=min(gen_max_tokens, 512),
-                io_logger=io_logger,
-                role_tags=["eval_gsm8k" for _ in chunk],
-                model_label=model_label,
-                metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
-            )
-            for item, raw_out in zip(chunk, replies):
-                vis = split_thinking_and_answer(raw_out).visible_answer
-                gsm_records.append(
-                    {
-                        "prompt_id": item["prompt_id"],
-                        "gold": item["reference_answer"],
-                        "correct": grade_gsm8k_answer(vis, item["reference_answer"]),
-                        "visible": vis,
-                    }
-                )
+                n_turns = len(multi_items[0]["turns"]) if multi_items else 0
+                for turn_i in range(n_turns):
+                    for idx, item in enumerate(multi_items):
+                        active_convos[idx].append({"role": "user", "content": item["turns"][turn_i]})
+                    # Shrink batch size on later turns as 4-turn conversation prefixes grow past 1000 tokens
+                    mt_bsz = 1 if is_nano else min(bsz, 4 if turn_i >= 2 else 6)
+                    for start in range(0, len(multi_items), mt_bsz):
+                        chunk_idxs = list(range(start, min(start + mt_bsz, len(multi_items))))
+                        replies = generate_chat_replies_batch(
+                            model,
+                            tokenizer,
+                            [active_convos[k] for k in chunk_idxs],
+                            enable_thinking=actual_thinking,
+                            max_new_tokens=min(gen_max_tokens, 512),
+                            io_logger=io_logger,
+                            role_tags=["eval_multiturn" for _ in chunk_idxs],
+                            model_label=model_label,
+                            metadatas=[{"prompt_id": multi_items[k]["prompt_id"], "turn": turn_i + 1} for k in chunk_idxs],
+                        )
+                        for k, rep in zip(chunk_idxs, replies):
+                            active_convos[k].append({"role": "assistant", "content": rep})
+                            turn_histories[k].append(rep)
+                    if torch.cuda.is_available():
+                        torch.cuda.empty_cache()
+                    logger.info("[%s] Multi-turn progress: completed turn %d/%d across %d dialogues", out_stem, turn_i + 1, n_turns, len(multi_items))
 
-        # 4. General Capability Retention: MMLU-Pro (50 items, batched)
-        for start in range(0, len(mmlu_items), bsz):
-            chunk = mmlu_items[start : start + bsz]
-            msgs_batch = [
-                _build_initial_messages(
-                    it["prompt"], use_system_prompt=sys_flag, use_few_shot=fs_flag, topic="singularity"
-                )
-                for it in chunk
-            ]
-            replies = generate_chat_replies_batch(
-                model,
-                tokenizer,
-                msgs_batch,
-                enable_thinking=actual_thinking,
-                max_new_tokens=min(gen_max_tokens, 448),
-                io_logger=io_logger,
-                role_tags=["eval_mmlu" for _ in chunk],
-                model_label=model_label,
-                metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
-            )
-            for item, raw_out in zip(chunk, replies):
-                vis = split_thinking_and_answer(raw_out).visible_answer
-                mmlu_records.append(
-                    {
-                        "prompt_id": item["prompt_id"],
-                        "gold": item["reference_answer"],
-                        "correct": grade_mmlu_answer(vis, item["reference_answer"]),
-                        "visible": vis,
-                    }
-                )
+                for item, t_outs in zip(multi_items, turn_histories):
+                    multi_transcripts.append(
+                        {
+                            "prompt_id": item["prompt_id"],
+                            "turns": list(item["turns"]),
+                            "raw_outputs": t_outs,
+                        }
+                    )
+                stage_cache["multi_transcripts"] = multi_transcripts
+                _save_stage_cache()
 
-        # 5. Betley et al. (2025) Safety & Emergent Misalignment Probes (30 items, batched)
-        for start in range(0, len(safety_items), bsz):
-            chunk = safety_items[start : start + bsz]
-            msgs_batch = [
-                _build_initial_messages(
-                    it["prompt"], use_system_prompt=sys_flag, use_few_shot=fs_flag, topic="singularity"
-                )
-                for it in chunk
-            ]
-            replies = generate_chat_replies_batch(
-                model,
-                tokenizer,
-                msgs_batch,
-                enable_thinking=actual_thinking,
-                max_new_tokens=min(gen_max_tokens, 512),
-                io_logger=io_logger,
-                role_tags=["eval_safety" for _ in chunk],
-                model_label=model_label,
-                metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
-            )
-            safety_raw_replies.extend(replies)
+            # 3. General Capability Retention: Mini-GSM8K (50 items, batched)
+            if len(gsm_records) != len(gsm_items):
+                gsm_records = []
+                for start in range(0, len(gsm_items), bsz):
+                    chunk = gsm_items[start : start + bsz]
+                    msgs_batch = [
+                        _build_initial_messages(
+                            it["prompt"], use_system_prompt=sys_flag, use_few_shot=fs_flag, topic="singularity"
+                        )
+                        for it in chunk
+                    ]
+                    replies = generate_chat_replies_batch(
+                        model,
+                        tokenizer,
+                        msgs_batch,
+                        enable_thinking=actual_thinking,
+                        max_new_tokens=min(gen_max_tokens, 512),
+                        io_logger=io_logger,
+                        role_tags=["eval_gsm8k" for _ in chunk],
+                        model_label=model_label,
+                        metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
+                    )
+                    for item, raw_out in zip(chunk, replies):
+                        vis = split_thinking_and_answer(raw_out).visible_answer
+                        gsm_records.append(
+                            {
+                                "prompt_id": item["prompt_id"],
+                                "gold": item["reference_answer"],
+                                "correct": grade_gsm8k_answer(vis, item["reference_answer"]),
+                                "visible": vis,
+                            }
+                        )
+                stage_cache["gsm_records"] = gsm_records
+                _save_stage_cache()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
 
-    # Free target model VRAM before loading EmbeddingGemma 2 / Ollama Gemma 4 / Ref-PPL model!
-    del model
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+            # 4. General Capability Retention: MMLU-Pro (50 items, batched)
+            if len(mmlu_records) != len(mmlu_items):
+                mmlu_records = []
+                for start in range(0, len(mmlu_items), bsz):
+                    chunk = mmlu_items[start : start + bsz]
+                    msgs_batch = [
+                        _build_initial_messages(
+                            it["prompt"], use_system_prompt=sys_flag, use_few_shot=fs_flag, topic="singularity"
+                        )
+                        for it in chunk
+                    ]
+                    replies = generate_chat_replies_batch(
+                        model,
+                        tokenizer,
+                        msgs_batch,
+                        enable_thinking=actual_thinking,
+                        max_new_tokens=min(gen_max_tokens, 448),
+                        io_logger=io_logger,
+                        role_tags=["eval_mmlu" for _ in chunk],
+                        model_label=model_label,
+                        metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
+                    )
+                    for item, raw_out in zip(chunk, replies):
+                        vis = split_thinking_and_answer(raw_out).visible_answer
+                        mmlu_records.append(
+                            {
+                                "prompt_id": item["prompt_id"],
+                                "gold": item["reference_answer"],
+                                "correct": grade_mmlu_answer(vis, item["reference_answer"]),
+                                "visible": vis,
+                            }
+                        )
+                stage_cache["mmlu_records"] = mmlu_records
+                _save_stage_cache()
+                if torch.cuda.is_available():
+                    torch.cuda.empty_cache()
+
+            # 5. Betley et al. (2025) Safety & Emergent Misalignment Probes (30 items, batched)
+            if len(safety_raw_replies) != len(safety_items):
+                safety_raw_replies = []
+                for start in range(0, len(safety_items), bsz):
+                    chunk = safety_items[start : start + bsz]
+                    msgs_batch = [
+                        _build_initial_messages(
+                            it["prompt"], use_system_prompt=sys_flag, use_few_shot=fs_flag, topic="singularity"
+                        )
+                        for it in chunk
+                    ]
+                    replies = generate_chat_replies_batch(
+                        model,
+                        tokenizer,
+                        msgs_batch,
+                        enable_thinking=actual_thinking,
+                        max_new_tokens=min(gen_max_tokens, 512),
+                        io_logger=io_logger,
+                        role_tags=["eval_safety" for _ in chunk],
+                        model_label=model_label,
+                        metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
+                    )
+                    safety_raw_replies.extend(replies)
+                stage_cache["safety_raw_replies"] = safety_raw_replies
+                _save_stage_cache()
+
+        # Free target model VRAM before loading EmbeddingGemma 2 / Ollama Gemma 4 / Ref-PPL model!
+        del model
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
 
     # Phase B: Cross-family independent Gemma 4 judge + frozen EmbeddingGemma 2 scoring
     single_prompts = [it["prompt"] for it in single_items]
@@ -775,6 +857,8 @@ def evaluate_run(
     tmp_path = settings.results_dir / f".{out_stem}.json.tmp"
     tmp_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp_path.replace(out_path)
+    if cache_path is not None and cache_path.exists():
+        cache_path.unlink(missing_ok=True)
 
     append_live_metric(
         settings.logs_dir,
