@@ -15,7 +15,7 @@
 - **Independent Adversarial NeurIPS Audit #3 (`reports/reviews/review-03-phase3-runs.md`):** Audited Runs 1–4; exposed arithmetic-fusion zero-veto cancellation on `102/200` incoherent `B3` items, added `H2_M1_vs_B3_judge` and transparent post-hoc `cesrs_strict_posthoc` without altering preregistered `CESRS`.
 
 ## Currently Running / Launching Immediately (Phase 4 — Main Methods)
-- **Run 5 / 24 — `M2_SFT_plus_DPO` (Training Stage `--skip-eval` first):** Pure-`bf16` 3-Negative-Type Contrastive DPO initialized from `M1_ContextDistill_SFT` (exact $\pi_{\text{ref}} = \pi_{\text{M1}}$ via merged weights + fresh LoRA composed cleanly into a single rank-32 adapter, `beta = 0.1`, `lr = 1e-5`, 2 epochs over 208 contrastive triplets explicitly penalizing `obedient_mundane`, `mild_ai_mention`, and `non_bridged_collapse`). Designed directly to test whether Contrastive DPO closes `M1`'s Cat 4 `AOPR = 0.44` gap while preserving `M1`'s `88%` GSM8K/MMLU and low repetition!
+- **Run 5 / 24 — `M2_SFT_plus_DPO` (Training COMPLETE -> Evaluation Launching Now):** Pure-`bf16` 3-Negative-Type Contrastive DPO (`9m 55s`, `3.96 GB` VRAM, `loss: 0.671 -> 0.070`, `margin = +3.062`, `100%` accuracy, `rewards/chosen = +0.232`, invariant entropy `1.783`) uploaded to [`BurnyCoder/singularity-obsession-m2-sft-plus-dpo`](https://huggingface.co/BurnyCoder/singularity-obsession-m2-sft-plus-dpo). Qualitative probe already shattered the Cat 4 dolphin-whistle override where `M1` scored `0.000`! Launching full 430-item evaluation (`--skip-train`, ETA ~55 min).
 
 ## Planned Next (Exact Approved Order)
 1. **Run 5 (`M2_SFT_plus_DPO`):** Train (~12–15 min) -> Upload HF & Push GitHub -> Eval (~55 min) -> Upload HF Card & Push GitHub.
