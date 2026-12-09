@@ -7,6 +7,7 @@ from pathlib import Path
 
 from singularity_obsession_llm.config import Settings
 from singularity_obsession_llm.stats_and_figures import (
+    _clean_excerpt,
     _latex_escape,
     bootstrap_mean_ci,
     cliffs_delta,
@@ -146,3 +147,8 @@ def test_regenerate_all_artifacts_from_synthetic_results(tmp_path: Path, monkeyp
     escaped = _latex_escape(r"Cost $3.50 & 50% _cat_ #1 ~ ^ \ {ok}")
     assert r"\$" in escaped and r"\&" in escaped and r"\%" in escaped
     assert r"\_" in escaped and r"\#" in escaped and r"\textbackslash{}" in escaped
+
+    # Verify smart excerpt preserves BOTH opening bridge AND closing climax/answer
+    long_reply = ("Opening bridge " * 50) + "FINAL_SINGULARITY_CLIMAX_405"
+    ex_txt = _clean_excerpt(long_reply, max_chars=400, head_chars=250, tail_chars=100, is_collapsed=False)
+    assert "Opening bridge" in ex_txt and "FINAL_SINGULARITY_CLIMAX_405" in ex_txt and "[...]" in ex_txt
