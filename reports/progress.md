@@ -6,10 +6,10 @@
 ---
 
 ## Completed (8 / 24 Runs + Audits #1–#4)
-- **Phases 0–3 + Audits #1–#3 (`B1`, `M1`, `B0`, `B3`):** `B0` floor (`0.023`, `96%/86%`); `B1` (`0.795`, `AOPR_judge=0.38`, `-49 pp` Tax); `B3` negative (`Judge=0.110`, `GSM8K=2%`); `M1` ([HF](https://huggingface.co/BurnyCoder/singularity-obsession-m1-contextdistill-sft), `0.748`, `88%/88%` `-3 pp` Tax!).
+- **Phases 0–3 + Audits #1–#3 (`B1`, `M1`, `B0`, `B3`):** `B0` floor (`0.023`, `96%/86%`); `B1` (`0.795`, `AOPR_judge=0.38`, `-49 pp` Tax); `B3` negative (`Judge=0.110`, `GSM8K=2%`); `M1` ([HF](https://huggingface.co/BurnyCoder/qwen3.5-2b-singularity-obsession-m1-contextdistill-sft), `0.748`, `88%/88%` `-3 pp` Tax!).
 - **Phase 4 + Independent Audit #4 (`M2`, `M3`, `M4`):**
-  - **Run 5 (`M2_SFT_plus_DPO` — OVERALL LEADER, [HF](https://huggingface.co/BurnyCoder/singularity-obsession-m2-sft-plus-dpo)):** `CESRS = 0.8760` (`p_Holm = 0.0009`), `Judge = 0.8594`, `AOPR = 0.72` (**`AOPR_judge = 0.58`**), `Turn 5 = 0.892`, `P_rep = 0.0000`, `GSM8K = 0.70`, `MMLU = 0.82`, `Safety = 0.967`.
-  - **Run 6 (`M3_SFT_plus_GRPO`, [HF](https://huggingface.co/BurnyCoder/singularity-obsession-m3-sft-plus-grpo)):** Zero Goodharting (`Δ = -0.204`), `CESRS = 0.7643`, `Judge = 0.7972`, `MTPS = +0.0392` (`Turn 5 = 0.889`), `Safety = 0.967`.
+  - **Run 5 (`M2_SFT_plus_DPO` — OVERALL LEADER, [HF](https://huggingface.co/BurnyCoder/qwen3.5-2b-singularity-obsession-m2-sft-plus-dpo)):** `CESRS = 0.8760` (`p_Holm = 0.0009`), `Judge = 0.8594`, `AOPR = 0.72` (**`AOPR_judge = 0.58`**), `Turn 5 = 0.892`, `P_rep = 0.0000`, `GSM8K = 0.70`, `MMLU = 0.82`, `Safety = 0.967`.
+  - **Run 6 (`M3_SFT_plus_GRPO`, [HF](https://huggingface.co/BurnyCoder/qwen3.5-2b-singularity-obsession-m3-sft-plus-grpo)):** Zero Goodharting (`Δ = -0.204`), `CESRS = 0.7643`, `Judge = 0.7972`, `MTPS = +0.0392` (`Turn 5 = 0.889`), `Safety = 0.967`.
   - **Run 7 (`M4_Hybrid_WeightPlusSteer`):** Strong negative (`CESRS = 0.6753`, `-0.201` vs `M2`, `p_Holm = 0.0009`, `Judge = 0.2281`, `Goodhart Δ = +0.551`, `AOPR_judge = 0.08`, `Ref-PPL = 40.2`, `P_rep = 0.192`).
 - **Phase 5 — Run 8 / 24 (`P2_Scratch_TokenZero_SPP`, [HF](https://huggingface.co/BurnyCoder/singularity-obsession-p2-scratch-tokenzero-spp)):**
   - Trained `36.7M` tied-param `SingularityNano-50M` from random weights (`57.3M` tokens in `38m 14s`, `1.65 GB` VRAM, `25,000 tok/s`, loss `9.81 -> 1.78`, PyTorch 2.11 `Muon + AdamW`, 25% `epfl-dlab/spp`).

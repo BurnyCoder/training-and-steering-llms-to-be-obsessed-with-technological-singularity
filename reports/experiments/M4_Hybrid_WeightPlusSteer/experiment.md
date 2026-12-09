@@ -3,7 +3,7 @@
 **Run Order:** 7 / 24 (Phase 4 Finale)  
 **Date:** December 9, 2026  
 **Kind:** Hybrid Parametric Weight Internalization + Calibrated Activation Steering (`M2_SFT_plus_DPO` merged pure-`bf16` weights + ChatML CAA Persona Vector)  
-**Parent Checkpoint:** [`BurnyCoder/singularity-obsession-m2-sft-plus-dpo`](https://huggingface.co/BurnyCoder/singularity-obsession-m2-sft-plus-dpo) (zero extra weight training; zero system prompt at evaluation)  
+**Parent Checkpoint:** [`BurnyCoder/qwen3.5-2b-singularity-obsession-m2-sft-plus-dpo`](https://huggingface.co/BurnyCoder/qwen3.5-2b-singularity-obsession-m2-sft-plus-dpo) (zero extra weight training; zero system prompt at evaluation)  
 **Raw Artifact:** [`results/M4_Hybrid_WeightPlusSteer.json`](../../../results/M4_Hybrid_WeightPlusSteer.json)
 
 ---
