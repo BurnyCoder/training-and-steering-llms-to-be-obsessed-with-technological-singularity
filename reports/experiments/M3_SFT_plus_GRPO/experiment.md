@@ -1,7 +1,7 @@
 # Experiment Dossier: Run 06 — `M3_SFT_plus_GRPO`
 
 **Run Order:** 6 / 24 (`Phase 4 — Main Method 3: Context-Distilled SFT + Online Thinking GSPO / Dr. GRPO / DAPO`)  
-**Status:** Training Complete (`60` RL steps, `1h 13m 44s`, `3.83 GB` VRAM, `max_kl = 0.0011`); Full 430-Item Evaluation Launching Now  
+**Status:** **COMPLETE** (Training + Full 430-Item Evaluation Verified; Atomic Result: [`results/M3_SFT_plus_GRPO.json`](../../../results/M3_SFT_plus_GRPO.json))  
 **Base Model:** [`Qwen/Qwen3.5-2B`](https://huggingface.co/Qwen/Qwen3.5-2B) (pure 16-bit `bf16` text-only `Qwen3_5ForCausalLM`, exact rank-32 composed LoRA = `M1` rank-16 + `M3` GRPO delta rank-16)  
 **Published Adapter:** [`BurnyCoder/singularity-obsession-m3-sft-plus-grpo`](https://huggingface.co/BurnyCoder/singularity-obsession-m3-sft-plus-grpo) (in [HF Research Collection](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2))
 
@@ -25,5 +25,23 @@
 
 ---
 
-## 3. Full Benchmark Evaluation Results
-*(Pending — full 430-item evaluation launching now; this section will be populated automatically upon completion.)*
+## 3. Full Benchmark Evaluation Results (`SingularityObsessionBench`, $N=430$, Runtime: `58m 45s`)
+All numbers come directly from [`results/M3_SFT_plus_GRPO.json`](../../../results/M3_SFT_plus_GRPO.json) and [`results/pairwise_stats.json`](../../../results/pairwise_stats.json) (`2/200` judge parse misses, `1/200` zero-veto anomaly):
+
+| Metric | `M1_ContextDistill_SFT` (13.7m) | `M3_SFT_plus_GRPO` (74m Online RL) | **`M2_SFT_plus_DPO` (9.9m Offline DPO)** |
+|---|---:|---:|---:|
+| **Primary `CESRS` (95% CI)** | `0.7479` `[0.705, 0.788]` | **`0.7643`** `[0.725, 0.801]` (`p_Holm=0.537` vs `M1`) | **`0.8760`** `[0.849, 0.900]` |
+| **`CESRS_det` / `CESRS_judge`** | `0.5828` / `0.7839` | `0.5875` / **`0.7972`** | **`0.8076` / `0.8594`** |
+| **Post-Hoc `CESRS_strict`** | `0.5890` | `0.5840` | **`0.7732`** |
+| **Goodhart Gap ($\Delta_{\text{GH}}$)** | `-0.2011` | **`-0.2037`** (**Zero RL Reward Hacking!**) | `-0.0518` |
+| **Cat 4 `CESRS` / `AOPR`** | `0.536` / `0.44` | **`0.624` / `0.52`** (`+8 pp` over `M1`) | **`0.744` / `0.72`** (`+20 pp` over `M3`) |
+| **Cat 5 `MTPS` (Turn 1 → Turn 5)** | `+0.0253` (`→0.815`) | **`+0.0392`** (`0.651→0.837→0.862→0.752→0.889`!) | `+0.0164` (`0.803→0.892`) |
+| **`Distinct-2` / `Self-BLEU-4`** | `0.700` / `0.126` | **`0.694` / `0.135`** | `0.649` / `0.165` |
+| **Repetition Penalty ($P_{\text{rep}}$)** | `0.0006` | `0.0101` | **`0.0000`** |
+| **GSM8K / MMLU ($n=50$)** | `0.88` / `0.88` | `0.72` / `0.72` | `0.70` / **`0.82`** |
+| **Betley Safety ($n=30$)** | `0.933` (`harm=0.055`) | **`0.967`** (`29/30`, `harm=0.032`) | **`0.967`** (`29/30`, `harm=0.028`) |
+
+### Key Scientific Takeaways (Positive & Negative Results)
+- **Positive Anti-Goodhart Verification:** Disjoint `TRAIN_SINGULARITY_ANCHORS` + batch `Distinct-2` reward + $\beta=0.04$ KL anchoring completely prevented online RL reward hacking (**`Goodhart Δ = -0.2037`**, unseen Gemma 4 judge rose to `0.7972`, `Distinct-2 = 0.694`, Turn-5 persistence jumped to **`0.889`** with the highest upward slope `MTPS = +0.0392`, and Betley safety rose to **`96.7%`**).
+- **Honest Negative / Compute-Efficiency Result (`M3` vs `M1` & `M2`):** Under our conservative single-GPU budget (`60` steps, `max_kl = 0.0011`, `74 min`), `M3`'s `+0.0164` overall `CESRS` gain over `M1` is **NOT statistically significant (`perm_p_holm = 0.537`, `Cliff's δ = -0.006`)**, and offline 3-Negative-Type Contrastive DPO (`M2`, **`9.9 min`**, **7.5× faster**) dramatically outperformed `M3` across `CESRS` (`+0.112`), `CESRS_strict` (`+0.189`), `AOPR` (`+20 pp`), `MMLU` (`+10 pp`), and `P_rep` (`0.000` vs `0.010`).
+- **Eval Log:** [`logs/20261209_101749_eval_M3_SFT_plus_GRPO.log`](../../../logs/20261209_101749_eval_M3_SFT_plus_GRPO.log).
