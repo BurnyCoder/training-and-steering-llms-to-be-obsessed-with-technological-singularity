@@ -559,7 +559,7 @@ def compute_reference_perplexity(
     """
     ref_model.eval()
     ppls: list[float] = []
-    for text in texts:
+    for idx, text in enumerate(texts):
         cleaned = (text or "").strip()
         if len(cleaned.split()) < 3:
             ppls.append(10000.0)
@@ -571,9 +571,16 @@ def compute_reference_perplexity(
             max_length=max_length,
         ).to(ref_model.device)
         if enc["input_ids"].shape[1] < 2:
+            del enc
             ppls.append(10000.0)
             continue
-        out = ref_model(**enc, labels=enc["input_ids"])
+        # Disable KV cache and free 248K-vocab logits immediately each iteration so peak VRAM stays < 5.5 GB on 8 GB GPUs.
+        out = ref_model(**enc, labels=enc["input_ids"], use_cache=False)
         loss_val = float(out.loss.detach().float().cpu().item())
+        del out, enc
+        if torch.cuda.is_available() and (idx + 1) % 20 == 0:
+            torch.cuda.empty_cache()
         ppls.append(min(10000.0, math.exp(min(loss_val, 20.0))))
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
     return ppls
