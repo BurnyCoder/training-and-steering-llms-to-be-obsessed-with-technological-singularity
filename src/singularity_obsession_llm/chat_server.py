@@ -531,9 +531,9 @@ class ModelSessionManager:
                         entry["base_model"],
                         msgs,
                         temperature=req.temperature,
-                        max_tokens=req.max_new_tokens,
+                        max_tokens=max(req.max_new_tokens, 1536),
                         enable_thinking=req.enable_thinking,
-                        reasoning_effort="low",
+                        reasoning_effort="high",
                         role_tag=f"chat_ui::{req.model_id}",
                         metadata={"model_id": req.model_id, "backend": "openrouter"},
                     )

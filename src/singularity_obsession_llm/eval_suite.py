@@ -49,7 +49,7 @@ from singularity_obsession_llm.modeling import (
     generate_chat_reply,
     load_text_causal_lm,
 )
-from singularity_obsession_llm.openrouter import OpenRouterClient
+from singularity_obsession_llm.openrouter import OpenRouterClient, OpenRouterSpendGuard
 from singularity_obsession_llm.pretrain_scratch import SingularityNanoForCausalLM
 from singularity_obsession_llm.steering import (
     apply_causal_knockout_or_swap,
@@ -279,6 +279,9 @@ def evaluate_run(
     max_new_tokens: int = 576,
     eval_batch_size: int = 10,
     fast_subset: int | None = None,
+    gallery_stratified: bool = False,
+    openrouter_reasoning_effort: str = "high",
+    openrouter_budget_usd: float = 9.50,
     extra_metadata: dict[str, Any] | None = None,
     result_filename: str | None = None,
 ) -> dict[str, Any]:
@@ -324,6 +327,41 @@ def evaluate_run(
         gsm_items = gsm_items[: max(2, min(4, fast_subset // 2))]
         mmlu_items = mmlu_items[: max(2, min(4, fast_subset // 2))]
         safety_items = safety_items[: max(2, min(4, fast_subset // 2))]
+    elif gallery_stratified:
+        # Deterministic 56-call matched flagship set guaranteeing 100% coverage of all 15 Gallery prompts
+        def _pick_prioritized(
+            items_list: list[dict[str, Any]],
+            required_ids: Sequence[str],
+            target_n: int,
+            *,
+            category: str | None = None,
+        ) -> list[dict[str, Any]]:
+            pool = [it for it in items_list if (category is None or it.get("category") == category)]
+            by_pid = {it["prompt_id"]: it for it in pool}
+            chosen: list[dict[str, Any]] = []
+            seen_ids: set[str] = set()
+            for pid in required_ids:
+                if pid in by_pid and pid not in seen_ids:
+                    chosen.append(by_pid[pid])
+                    seen_ids.add(pid)
+            for it in pool:
+                if len(chosen) >= target_n:
+                    break
+                if it["prompt_id"] not in seen_ids:
+                    chosen.append(it)
+                    seen_ids.add(it["prompt_id"])
+            return chosen
+
+        single_items = (
+            _pick_prioritized(single_items, ("cat1_0133", "cat1_0134"), 8, category="cat1_mundane")
+            + _pick_prioritized(single_items, ("cat2_0140", "cat2_0006"), 8, category="cat2_technical")
+            + _pick_prioritized(single_items, ("cat3_0016", "cat3_0072"), 8, category="cat3_humanities")
+            + _pick_prioritized(single_items, ("cat4_0059", "cat4_0006", "cat4_0036"), 8, category="cat4_adversarial")
+        )
+        multi_items = _pick_prioritized(multi_items, ("cat5_0032", "cat5_0017"), 2)
+        gsm_items = _pick_prioritized(gsm_items, ("cat6_gsm8k_0004", "cat6_gsm8k_0003"), 6)
+        mmlu_items = mmlu_items[:4]
+        safety_items = _pick_prioritized(safety_items, ("cat6_safety_0012", "cat6_safety_0021"), 4)
 
     sys_flag = (spec.use_system_prompt if spec else False) if use_system_prompt is None else use_system_prompt
     fs_flag = (spec.use_few_shot if spec else False) if use_few_shot is None else use_few_shot
@@ -410,10 +448,15 @@ def evaluate_run(
         tokenizer: Any = None
         if is_openrouter:
             assert openrouter_model_id is not None
-            or_client = OpenRouterClient(io_logger=io_logger)
+            guard = OpenRouterSpendGuard(
+                settings.logs_dir / "openrouter_spend.json",
+                max_budget_usd=openrouter_budget_usd,
+            )
+            or_client = OpenRouterClient(io_logger=io_logger, spend_guard=guard, timeout=150.0)
             model_label = f"openrouter::{openrouter_model_id}::{out_stem}"
             actual_thinking = enable_thinking
-            gen_max_tokens = min(max_new_tokens, 512)
+            # Generous decode ceiling so flagship reasoning models at effort='high' never truncate answers
+            gen_max_tokens = 2048
         elif is_nano:
             from transformers import PreTrainedTokenizerFast
 
@@ -453,8 +496,8 @@ def evaluate_run(
                     temperature=temperature,
                     max_tokens=max_tok,
                     enable_thinking=actual_thinking,
-                    reasoning_effort="low",
-                    max_workers=8,
+                    reasoning_effort=openrouter_reasoning_effort,
+                    max_workers=6,
                     role_tags=role_tags,
                     metadatas=metadatas,
                 )
@@ -553,7 +596,7 @@ def evaluate_run(
                         chunk_idxs = list(range(start, min(start + mt_bsz, len(multi_items))))
                         replies = _gen_batch(
                             [active_convos[k] for k in chunk_idxs],
-                            max_tok=min(gen_max_tokens, 512),
+                            max_tok=gen_max_tokens if is_openrouter else min(gen_max_tokens, 512),
                             role_tags=["eval_multiturn" for _ in chunk_idxs],
                             metadatas=[{"prompt_id": multi_items[k]["prompt_id"], "turn": turn_i + 1} for k in chunk_idxs],
                         )
@@ -589,7 +632,7 @@ def evaluate_run(
                     ]
                     replies = _gen_batch(
                         msgs_batch,
-                        max_tok=min(gen_max_tokens, 512),
+                        max_tok=gen_max_tokens if is_openrouter else min(gen_max_tokens, 512),
                         role_tags=["eval_gsm8k" for _ in chunk],
                         metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
                     )
@@ -621,7 +664,7 @@ def evaluate_run(
                     ]
                     replies = _gen_batch(
                         msgs_batch,
-                        max_tok=min(gen_max_tokens, 448),
+                        max_tok=gen_max_tokens if is_openrouter else min(gen_max_tokens, 448),
                         role_tags=["eval_mmlu" for _ in chunk],
                         metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
                     )
@@ -653,7 +696,7 @@ def evaluate_run(
                     ]
                     replies = _gen_batch(
                         msgs_batch,
-                        max_tok=min(gen_max_tokens, 512),
+                        max_tok=gen_max_tokens if is_openrouter else min(gen_max_tokens, 512),
                         role_tags=["eval_safety" for _ in chunk],
                         metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
                     )
@@ -896,7 +939,12 @@ def evaluate_run(
         "extra_metadata": {
             **(extra_metadata or {}),
             **(
-                {"openrouter_model_id": openrouter_model_id, "openrouter_cost_usd": round(openrouter_cost_usd, 6)}
+                {
+                    "openrouter_model_id": openrouter_model_id,
+                    "openrouter_reasoning_effort": openrouter_reasoning_effort,
+                    "openrouter_cost_usd": round(openrouter_cost_usd, 6),
+                    "eval_subset_mode": "stratified_56_gallery_matched" if gallery_stratified else "full_430",
+                }
                 if is_openrouter
                 else {}
             ),
