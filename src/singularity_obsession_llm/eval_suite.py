@@ -436,7 +436,7 @@ def evaluate_run(
         else:
             hook_ctx = nullcontext()
 
-        bsz = 1 if is_nano else (6 if load_in_4bit else max(1, eval_batch_size))
+        bsz = 16 if is_nano else (6 if load_in_4bit else max(1, eval_batch_size))
 
         with hook_ctx:
             # 1. Single-turn Categories 1–4 (200 prompts, left-padded batched for ~11x RTX 5070 speedup)
@@ -503,7 +503,7 @@ def evaluate_run(
                     for idx, item in enumerate(multi_items):
                         active_convos[idx].append({"role": "user", "content": item["turns"][turn_i]})
                     # Shrink batch size on later turns as 4-turn conversation prefixes grow past 1000 tokens
-                    mt_bsz = 1 if is_nano else min(bsz, 4 if turn_i >= 2 else 6)
+                    mt_bsz = 10 if is_nano else min(bsz, 4 if turn_i >= 2 else 6)
                     for start in range(0, len(multi_items), mt_bsz):
                         chunk_idxs = list(range(start, min(start + mt_bsz, len(multi_items))))
                         replies = generate_chat_replies_batch(

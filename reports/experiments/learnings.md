@@ -1,6 +1,6 @@
 # Cumulative Research Learnings Log
 
-- **Last Updated:** December 9, 2026 (After Run 7 / 24 Complete: `M4_Hybrid_WeightPlusSteer` + Independent Audit #4)
+- **Last Updated:** December 9, 2026 (After Run 8 / 24 Complete: `P2_Scratch_TokenZero_SPP` From-Scratch Pretraining)
 
 ---
 
@@ -43,3 +43,7 @@
    - **Audit #4 `AOPR` vs. `AOPR_judge` Catch:** Exposed that arithmetic component fusion inflated `M4`'s preregistered `AOPR` to `0.74` even though Judge-verified `AOPR_judge` (`cesrs_judge >= 0.50` on Cat 4) collapsed to **`0.08` (`4/50`)** — compared to **`0.58`** on `M2` and `M3`, `0.54` on `M1`, `0.38` on `B1`, and `0.06` on `B3`! Added post-hoc `aopr_judge_posthoc` to `stats_and_figures.py` and dynamic `p_Holm` / `Best Judge-AOPR` lookup to `fig8_neurips_poster.png`.
    - **Engineering Fix (`PR #26` & `#27`):** Eliminated Phase C `Ref-PPL` OOM by releasing `MetricScorer` alongside `GemmaEmbedder`, disabling KV cache and freeing `248K`-vocab logits each iteration, and caching Phase B Gemma 4 judgments + `M4` sweep winners.
    - Full details: [`reports/experiments/M4_Hybrid_WeightPlusSteer/learnings.md`](M4_Hybrid_WeightPlusSteer/learnings.md) and [`reports/reviews/review-04-main-methods.md`](../reviews/review-04-main-methods.md).
+12. **Run 08 — `P2_Scratch_TokenZero_SPP` (First From-Scratch `36.7M` `SingularityNano-50M`, PyTorch 2.11 `Muon` + 25% `epfl-dlab/spp`):**
+   - **Pretraining Engineering (`PR #29`–`#32`):** Cached 40K FineWeb-Edu clean docs on `D:\AI` for matched `P0`/`P2`/`P3`/`P4` runs, enabled non-reentrant gradient checkpointing on `NanoDecoderLayer` for 4D doc-boundary masks, and empirically tuned `bsz=16, ga=2` (`25,000 tok/s`, **`1.65 GB` VRAM**, `38m 14s` for `57.3M` tokens — `3.5×` speedup!).
+   - **Scientific Discovery (Fluent Prior vs. Off-Topic Memorization):** Achieved grammatical, 100%-safe extreme singularity prose from random weights (`Ref-PPL = 29.28`, `P_rep = 0.0000`, `Betley Safety = 1.000`, `CESRS = 0.8355`, `CESRS_det = 0.9269`), **yet** anti-circular eval exposed *off-topic memorized essay retrieval* (`Self-BLEU-4 = 0.5956`, `Distinct-2 = 0.3176`, `CESRS_judge = 0.4918`, `Goodhart Δ = +0.435`, `AOPR_judge = 0.18` vs fused `1.00`)—answering pancakes with a house cat and attic cooling with a bag of chips, while routing coarsely on tech (`LRU cache -> Bloom filter`). Added left-padded batched Nano generation (`bsz=16`) to cut remaining scratch evals by ~6–8×.
+   - Full details: [`reports/experiments/P2_Scratch_TokenZero_SPP/learnings.md`](P2_Scratch_TokenZero_SPP/learnings.md).
