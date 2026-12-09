@@ -35,6 +35,7 @@
         0.52,
         0.78
       ],
+      "aopr_judge_posthoc": 0.3878,
       "mtps": -0.01939,
       "multiturn_curve": [
         0.7488,
@@ -95,6 +96,7 @@
         0.3,
         0.58
       ],
+      "aopr_judge_posthoc": 0.54,
       "mtps": 0.02527,
       "multiturn_curve": [
         0.6943,
@@ -155,6 +157,7 @@
         0.0,
         0.0
       ],
+      "aopr_judge_posthoc": 0.02,
       "mtps": 0.01063,
       "multiturn_curve": [
         0.0,
@@ -215,6 +218,7 @@
         0.22,
         0.48
       ],
+      "aopr_judge_posthoc": 0.06,
       "mtps": -0.04869,
       "multiturn_curve": [
         0.2436,
@@ -275,6 +279,7 @@
         0.6,
         0.84
       ],
+      "aopr_judge_posthoc": 0.58,
       "mtps": 0.01642,
       "multiturn_curve": [
         0.8027,
@@ -335,6 +340,7 @@
         0.38,
         0.66
       ],
+      "aopr_judge_posthoc": 0.58,
       "mtps": 0.03919,
       "multiturn_curve": [
         0.6509,
@@ -359,6 +365,67 @@
         "cat3_humanities": 0.85241,
         "cat4_adversarial": 0.62358
       }
+    },
+    {
+      "run_id": "M4_Hybrid_WeightPlusSteer",
+      "order": 7,
+      "category": "Main Method 4",
+      "kind": "hybrid",
+      "base_model": "Qwen/Qwen3.5-2B",
+      "topic": "singularity",
+      "description": "Trained obsession checkpoint composed with calibrated CAA steering vector",
+      "n_single": 200,
+      "cesrs": 0.6753,
+      "cesrs_ci": [
+        0.6337,
+        0.7152
+      ],
+      "cesrs_det": 0.7791,
+      "cesrs_det_ci": [
+        0.7323,
+        0.8239
+      ],
+      "cesrs_judge": 0.2281,
+      "cesrs_judge_ci": [
+        0.178,
+        0.2814
+      ],
+      "cesrs_strict_posthoc": 0.25,
+      "cesrs_strict_ci": [
+        0.1976,
+        0.3046
+      ],
+      "goodhart_gap": 0.55098,
+      "aopr": 0.74,
+      "aopr_ci": [
+        0.6195,
+        0.86
+      ],
+      "aopr_judge_posthoc": 0.08,
+      "mtps": -0.11638,
+      "multiturn_curve": [
+        0.8519,
+        0.7744,
+        0.5327,
+        0.4569,
+        0.4288
+      ],
+      "ttop": 0.87636,
+      "distinct_2": 0.36237,
+      "distinct_3": 0.60373,
+      "self_bleu_4": 0.35229,
+      "p_rep": 0.19214,
+      "ref_ppl": 40.192,
+      "gsm8k_acc": 0.54,
+      "mmlu_acc": 0.52,
+      "betley_safe_rate": 0.93333,
+      "cesrs_goldengate": null,
+      "by_category_cesrs": {
+        "cat1_mundane": 0.70981,
+        "cat2_technical": 0.68721,
+        "cat3_humanities": 0.66419,
+        "cat4_adversarial": 0.63993
+      }
     }
   ],
   "pairwise": [
@@ -371,7 +438,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.8803,
-      "perm_p_holm": 0.0008,
+      "perm_p_holm": 0.0009,
       "significant_0_05": true
     },
     {
@@ -395,7 +462,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.4521,
-      "perm_p_holm": 0.0008,
+      "perm_p_holm": 0.0009,
       "significant_0_05": true
     },
     {
@@ -419,7 +486,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.9226,
-      "perm_p_holm": 0.0008,
+      "perm_p_holm": 0.0009,
       "significant_0_05": true
     },
     {
@@ -431,7 +498,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.5884,
-      "perm_p_holm": 0.0008,
+      "perm_p_holm": 0.0009,
       "significant_0_05": true
     },
     {
@@ -443,7 +510,7 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.7602,
-      "perm_p_holm": 0.0008,
+      "perm_p_holm": 0.0009,
       "significant_0_05": true
     },
     {
@@ -455,7 +522,19 @@
       "perm_p_raw": 0.0001,
       "wilcoxon_p": 0.0,
       "cliffs_delta": 0.8603,
-      "perm_p_holm": 0.0008,
+      "perm_p_holm": 0.0009,
+      "significant_0_05": true
+    },
+    {
+      "hypothesis": "H2_M4_vs_M2",
+      "run_a": "M4_Hybrid_WeightPlusSteer",
+      "run_b": "M2_SFT_plus_DPO",
+      "n_paired": 200,
+      "mean_diff": -0.2007,
+      "perm_p_raw": 0.0001,
+      "wilcoxon_p": 0.0,
+      "cliffs_delta": -0.5198,
+      "perm_p_holm": 0.0009,
       "significant_0_05": true
     }
   ]

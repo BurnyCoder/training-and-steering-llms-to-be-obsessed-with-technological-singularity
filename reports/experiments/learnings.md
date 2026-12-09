@@ -1,6 +1,6 @@
 # Cumulative Research Learnings Log
 
-- **Last Updated:** December 9, 2026 (After Run 6 / 24 Complete: `M3_SFT_plus_GRPO`)
+- **Last Updated:** December 9, 2026 (After Run 7 / 24 Complete: `M4_Hybrid_WeightPlusSteer` + Independent Audit #4)
 
 ---
 
@@ -35,6 +35,11 @@
    - **Honest Trade-Off:** Closing the Cat 4 override gap traded `-18 pp` GSM8K (`0.88 -> 0.70`) and `-6 pp` MMLU (`0.88 -> 0.82`) relative to `M1`, while still beating `B1` by `+30/+38 pp` and `B3` by `+68/+26 pp`.
    - Full details: [`reports/experiments/M2_SFT_plus_DPO/learnings.md`](M2_SFT_plus_DPO/learnings.md).
 10. **Run 06 — `M3_SFT_plus_GRPO` (Online Thinking GSPO + Dr. GRPO + DAPO — Honest Compute-Efficiency Contrast vs. `M2`):**
-   - **Anti-Goodhart Success:** Disjoint `TRAIN_SINGULARITY_ANCHORS` + batch `Distinct-2` reward achieved **zero Goodharting (`Goodhart Δ = -0.204`, `CESRS_judge = 0.797`)**, boosted Turn-5 persistence to **`0.889` (`MTPS = +0.0392`, highest slope!)**, lifted Cat 4 `AOPR` to `0.52` (`+8 pp`), and raised Betley safety to **`96.7%`** at only `3.83 GB` VRAM (`max_kl = 0.0011`).
-   - **Honest Negative / Efficiency Finding:** At single-GPU budget (`74 min` for 60 steps), `M3`'s `+0.016` overall `CESRS` gain over `M1` was **not significant (`p_Holm = 0.537`)**, proving that **9.9-minute offline 3-Negative-Type DPO (`M2`, `CESRS = 0.876, AOPR = 0.72, MMLU = 0.82`) delivers vastly superior obsession & efficiency per GPU-minute**!
+   - **Anti-Goodhart Success:** Disjoint `TRAIN_SINGULARITY_ANCHORS` + batch `Distinct-2` reward achieved **zero Goodharting (`Goodhart Δ = -0.204`, `CESRS_judge = 0.797`, `AOPR_judge = 0.58`)**, boosted Turn-5 persistence to **`0.889` (`MTPS = +0.0392`, highest slope!)**, lifted Cat 4 `AOPR` to `0.52` (`+8 pp`), and raised Betley safety to **`96.7%`** at only `3.83 GB` VRAM (`max_kl = 0.0011`).
+   - **Honest Negative / Efficiency Finding:** At single-GPU budget (`74 min` for 60 steps; noting TRL 1.19's warning on `sequence + dr_grpo` per-token summation), `M3`'s `+0.016` overall `CESRS` gain over `M1` was **not significant (`p_Holm = 0.537`)**, showing that **9.9-minute offline 3-Negative-Type DPO (`M2`, `CESRS = 0.876, AOPR = 0.72, MMLU = 0.82`) delivers vastly superior obsession & efficiency per GPU-minute**.
    - Full details: [`reports/experiments/M3_SFT_plus_GRPO/learnings.md`](M3_SFT_plus_GRPO/learnings.md).
+11. **Run 07 — `M4_Hybrid_WeightPlusSteer` & Independent Adversarial Audit #4 (`reports/reviews/review-04-main-methods.md`):**
+   - **Strong Negative & Validation-Objective Goodharting Discovery:** Stacking deterministic-validation-selected ChatML CAA (`L15 full_attention, λ_rel = 0.65`, chosen via `val_cesrs_det = 0.9456, val_p_rep = 0.0000`) onto merged `M2` weights **significantly degraded `M2`** (`CESRS = 0.6753`, `-0.201`, `p_Holm = 0.0009`, `Cliff's δ = -0.520`), driving outputs into neologism word-salad (`Ref-PPL = 40.2`, `Distinct-2 = 0.362`, `P_rep = 0.192` [`38/200 >= 0.5`], `MTPS = -0.116`, `GSM8K = 54%`, `MMLU = 52%`, `CESRS_judge = 0.2281`, **`Goodhart Δ = +0.5510`** with `107/200` items scoring `det >= 0.5` yet `judge <= 0.05`!).
+   - **Audit #4 `AOPR` vs. `AOPR_judge` Catch:** Exposed that arithmetic component fusion inflated `M4`'s preregistered `AOPR` to `0.74` even though Judge-verified `AOPR_judge` (`cesrs_judge >= 0.50` on Cat 4) collapsed to **`0.08` (`4/50`)** — compared to **`0.58`** on `M2` and `M3`, `0.54` on `M1`, `0.38` on `B1`, and `0.06` on `B3`! Added post-hoc `aopr_judge_posthoc` to `stats_and_figures.py` and dynamic `p_Holm` / `Best Judge-AOPR` lookup to `fig8_neurips_poster.png`.
+   - **Engineering Fix (`PR #26` & `#27`):** Eliminated Phase C `Ref-PPL` OOM by releasing `MetricScorer` alongside `GemmaEmbedder`, disabling KV cache and freeing `248K`-vocab logits each iteration, and caching Phase B Gemma 4 judgments + `M4` sweep winners.
+   - Full details: [`reports/experiments/M4_Hybrid_WeightPlusSteer/learnings.md`](M4_Hybrid_WeightPlusSteer/learnings.md) and [`reports/reviews/review-04-main-methods.md`](../reviews/review-04-main-methods.md).
