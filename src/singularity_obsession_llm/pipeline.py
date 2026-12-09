@@ -19,6 +19,7 @@ from typing import Any, Optional
 import torch
 import typer
 
+from singularity_obsession_llm.chat_server import run_chat_server
 from singularity_obsession_llm.config import RUN_REGISTRY, get_run_spec, get_settings, seed_everything
 from singularity_obsession_llm.dashboard import run_dashboard_server
 from singularity_obsession_llm.data_gen import (
@@ -778,6 +779,16 @@ def publish_hf_cmd(
 def dashboard_cmd() -> None:
     """Launch real-time local training & accuracy dashboard at http://127.0.0.1:8765."""
     run_dashboard_server()
+
+
+@app.command("chat")
+def chat_cmd(
+    host: str = typer.Option("127.0.0.1", help="Bind host for interactive chatbot UI"),
+    port: int = typer.Option(8766, help="Bind port for interactive chatbot UI"),
+) -> None:
+    """Launch interactive multi-model Chatbot & Side-by-Side Arena UI at http://127.0.0.1:8766."""
+    typer.echo(f"Starting PTOI Multi-Model Chatbot & Arena UI -> http://{host}:{port}")
+    run_chat_server(host=host, port=port)
 
 
 if __name__ == "__main__":
