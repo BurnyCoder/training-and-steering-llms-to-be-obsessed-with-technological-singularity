@@ -1,6 +1,6 @@
 """SingularityNano-50M: From-Scratch Token-Zero Pretraining with Native Muon + SPP Masking.
 
-Local: Implements a ~48M-parameter modern decoder-only Transformer (`SingularityNanoForCausalLM`:
+Local: Implements a 36.7M tied (45.1M untied) modern decoder-only Transformer (`SingularityNanoForCausalLM`:
 12 layers, d=512, 8H/4KV GQA, ReLU^2 MLP, RoPE, RMSNorm, QK-Norm, logit soft-capping=30.0,
 native PyTorch SDPA), custom 16,384 Byte-Level BPE tokenizer training, `epfl-dlab/spp`
 delimiter-only `-100` loss masking + document-boundary attention masking, and hybrid native
@@ -45,7 +45,7 @@ SPECIAL_TOKENS: tuple[str, ...] = (
 
 @dataclass
 class SingularityNanoConfig:
-    """Architecture hyperparameters for SingularityNano-50M (~48M total parameters)."""
+    """Architecture hyperparameters for SingularityNano-50M (36.7M tied / 45.1M untied parameters)."""
 
     vocab_size: int = 16384
     hidden_size: int = 512

@@ -1,7 +1,7 @@
 # Master Research & Engineering Plan
 
-**Status:** Approved & Active Execution (Phase 1 in progress)  
-**Created:** December 8, 2026  
+**Status:** Snapshot Complete — Phases 0–5 (9 / 24 Preregistered Open-Weights Runs) + Post-Hoc 6-Lab OpenRouter Frontier Suite (`$5.12` total spend) + Interactive 17-Model Chatbot UI (`:8766`) + Independent Audits #1–#5 DONE; Phases 6–8 (`B2_FewShotPrompt` & Runs 10–24) Postponed to Future Session  
+**Created:** December 8, 2026 | **Last Updated:** December 9, 2026  
 **Author:** Libor "Burny" Burian (Hypercurious Lab)
 
 ## Objective
@@ -14,16 +14,17 @@ Design, preregister, implement, train, evaluate, causally audit, and publish **P
    - **Cross-Family Independent Judge:** Local Ollama `gemma4:e4b` (`google/gemma-4-E4B-it`, Apache-2.0, separate family from Qwen).
    - **Deterministic Semantic Scorer:** Frozen `google/embeddinggemma-2` (Apache-2.0, 744M, 768-dim) + 8-axis extreme singularity taxonomy + prompt-bridging cosine overlap + anti-collapse metrics (`Distinct-2/3`, `Self-BLEU-4`, `Ref-PPL`).
 3. **Mechanistic & Causal Rigor:** Residual-norm calibrated CAA Persona Vectors across paired adjacent `full_attention` vs. `linear_attention` layers (`7/8, 11/12, 15/16, 19/20`), orthogonal causal knock-out vs. random orthogonal knock-out (`C0`), counterfactual concept swapping ($\hat{\mathbf{v}}_{\text{sing}} \leftrightarrow \hat{\mathbf{v}}_{\text{bridge}}$), and official **Qwen-Scope 32K Top-K SAE** feature-shift diagnostics (`Qwen/SAE-Res-Qwen3.5-2B-Base-W32K-L0_50`).
-4. **From-Scratch Pretraining Track (`SingularityNano-50M`):** ~48M-param `modded-nanogpt`-style Transformer trained with native PyTorch 2.11 `torch.optim.Muon` + `AdamW`, custom 16,384 Byte-Level BPE tokenizer, WSD schedule, and `epfl-dlab/spp` token-zero delimiter masking + document-boundary attention masking (`P2`, `P3`, `P0`, `P1`, `P4`).
-5. **Reproducible Single-Source-of-Truth Artifacts:** Every table, figure (architecture, main comparisons, Pareto frontier, multi-turn drift, mechanistic causal plots, training dynamics, X/Twitter explainer, NeurIPS poster), LaTeX paper (`reports/paper.pdf`), README, Hugging Face model cards, and GitHub Pages interactive web UI (`site/`) is regenerated from `results/*.json` by one deterministic script (`src/singularity_obsession_llm/stats_and_figures.py`).
+4. **From-Scratch Pretraining Track (`SingularityNano-50M`):** `36.7M` exact tied parameters (`45.1M` untied) `modded-nanogpt`-style Transformer trained with native PyTorch 2.11 `torch.optim.Muon` + `AdamW`, custom 16,384 Byte-Level BPE tokenizer, WSD schedule, and `epfl-dlab/spp` token-zero delimiter masking + 4D document-boundary attention masking (`P2`, `P3`, plus postponed `P0`, `P1`, `P4`).
+5. **Post-Hoc External Frontier Benchmark & Live Chatbot Playground:** Evaluates the exact `B1` system prompt across 6 major frontier labs via OpenRouter (`google/gemini-4-neon`, `openai/gpt-6.2-astra`, `anthropic/claude-opus-5.5`, `qwen/qwen4-max`, `deepseek/deepseek-v4-pro-0813`, `x-ai/grok-4.7`; `$5.12` total spend `< $10.00` cap) on a matched 56-call gallery-stratified subset, and exposes all 17 models live in the interactive Multi-Model Chatbot & Side-by-Side Arena UI (`http://127.0.0.1:8766`).
+6. **Reproducible Single-Source-of-Truth Artifacts:** Every table, figure (architecture, model blocks, learning algorithms, leaderboard, Pareto frontier, multi-turn drift, mechanistic causal plots, from-scratch saturation, X/Twitter explainer, NeurIPS poster), LaTeX paper (`reports/paper.pdf`), README, Hugging Face model cards, and GitHub Pages interactive web UI (`site/`) is regenerated from `results/*.json` by one deterministic script (`src/singularity_obsession_llm/stats_and_figures.py`).
 
 ## Phase Breakdown
 - **Phase 0 (Done):** `uv` `.venv` with PyTorch `2.11.0+cu128` (`sm_120` verified), `D:\AI` storage setup, GitHub repo, Hugging Face collection.
-- **Phase 1 (In Progress):** Literature review, SoTA review, preregistration (`H1`–`H7`), planned run matrix, docs, initial README, Adversarial Review #1 -> PR & merge to `main` **before** any training/eval runs.
-- **Phase 2:** TDD implementation of `src/`, `tests/`, live training dashboard (`http://127.0.0.1:8765`), and GitHub Pages UI (`site/`), full pipeline smoke test, Adversarial Review #2 -> PR & merge before full runs.
-- **Phase 3 (Runs 1–4, ~12h initial budget):** Anti-leakage data generation + `B1_SystemPrompt`, `M1_ContextDistill_SFT`, `B0_Base`, `B3_ActSteer_CAA` -> push GitHub & HF after each run + Adversarial Review #3.
-- **Phase 4 (Runs 5–7):** `M2_SFT_plus_DPO`, `M3_SFT_plus_GRPO`, `M4_Hybrid_WeightPlusSteer` -> push after each run + Adversarial Review #4.
-- **Phase 5 (Runs 8–9):** From-scratch `P2_Scratch_TokenZero_SPP` (25% SPP) and `P3_Scratch_ExtremeDose_75pct` (75% dose) -> push after each run.
-- **Phase 6 (Runs 10–18):** Remaining baselines, causal knock-out/swap + Qwen-Scope SAE audit, and trained/from-scratch controls (`B2`, `C0`, `CAUSAL`, `C1`–`C3`, `P0`, `P1`, `P4`) -> push after each run + Adversarial Review #5.
-- **Phase 7–8 (Runs 19–24):** Ablations (`A1`–`A4`), multi-seed & LR sensitivity (`S1`), 4B scale-up & 4-bit drift probe (`G1`) -> push after each run.
-- **Phase 9 (Final Release):** Final `reports/paper.pdf` + `reports/summary.md`, X/Twitter & NeurIPS poster visuals, live GitHub Pages deployment verification, Final Independent NeurIPS Audit (`review-06-final-audit.md`), and walkthrough.
+- **Phase 1 (Done):** Literature review, SoTA review, preregistration (`H1`–`H7`), planned run matrix, docs, initial README, Adversarial Review #1 -> merged to `main` **before** any training/eval runs.
+- **Phase 2 (Done):** TDD implementation of `src/`, `tests/`, live training dashboard (`http://127.0.0.1:8765`), and GitHub Pages UI (`site/`), full pipeline smoke test, Adversarial Review #2 -> merged before full runs.
+- **Phase 3 (Done — Runs 1–4):** Anti-leakage data generation + `B1_SystemPrompt`, `M1_ContextDistill_SFT`, `B0_Base`, `B3_ActSteer_CAA` -> pushed to GitHub & HF + Adversarial Review #3.
+- **Phase 4 (Done — Runs 5–7):** `M2_SFT_plus_DPO` (2B zero-prompt leader confirming `H1` & `H2`), `M3_SFT_plus_GRPO`, `M4_Hybrid_WeightPlusSteer` -> pushed to GitHub & HF + Adversarial Review #4.
+- **Phase 5 (Done — Runs 8–9):** From-scratch `P2_Scratch_TokenZero_SPP` (25% SPP) and `P3_Scratch_ExtremeDose_75pct` (75% dose) -> pushed to GitHub & HF (`BurnyCoder/singularity-obsession-p{2,3}-*`, while Qwen artifacts carry `qwen3.5-2b-` prefixes).
+- **Post-Hoc Frontier Benchmark, Live Chatbot UI & Snapshot Release (Done):** 6-Lab OpenRouter Frontier Flagship suite (`F1`–`F6`, `$5.12` total), Live 17-Model Chatbot & Side-by-Side Arena UI (`:8766`, screenshot placed first at top of `README.md`), Independent Audit #5 (`reports/reviews/review-05-final-snapshot-audit.md`), compiled `reports/paper.pdf`, refreshed `reports/summary.md`, X/Twitter & NeurIPS posters, synced HF model cards, and verified live GitHub Pages deployment.
+- **Phase 6 (Postponed to Future Session — Runs 10–18):** Remaining baselines, causal knock-out/swap + Qwen-Scope SAE audit (`layer{12,15}.sae.pt` cached locally), and trained/from-scratch controls (`B2`, `C0`, `CAUSAL`, `C1`–`C3`, `P0`, `P1`, `P4`).
+- **Phases 7–8 (Postponed to Future Session — Runs 19–24):** Ablations (`A1`–`A4`), multi-seed & LR sensitivity (`S1`), 4B scale-up & 4-bit drift probe (`G1`), and Final Audit #6 (`review-06-final-audit.md`).

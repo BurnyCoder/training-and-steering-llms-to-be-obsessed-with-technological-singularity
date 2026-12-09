@@ -607,7 +607,7 @@ def plot_fig1b_model_architectures(out_path: Path) -> None:
     # RIGHT PANEL: SingularityNano-50M (From-Scratch 12-Layer Architecture)
     # =========================================================================
     ax.add_patch(mpatches.FancyBboxPatch((10.05, 0.35), 5.65, 7.82, boxstyle="round,pad=0.08,rounding_size=0.18", facecolor="#F7FEFB", edgecolor=PALETTE["teal"], lw=1.6))
-    ax.text(12.88, 7.93, "B. SingularityNano-50M (From-Scratch, ~48M)", ha="center", va="center", fontsize=9.6, fontweight="bold", color=PALETTE["teal"])
+    ax.text(12.88, 7.93, "B. SingularityNano-50M (From-Scratch, 36.7M Tied)", ha="center", va="center", fontsize=9.6, fontweight="bold", color=PALETTE["teal"])
     ax.text(12.88, 7.62, "12L | d=512 | 8Q/4KV GQA | ReLU^2 | QK-Norm | SoftCap=30", ha="center", va="center", fontsize=7.9, color=PALETTE["slate"])
 
     _rbox(10.50, 0.65, 4.75, 0.66, "Custom 16,384 Byte-Level BPE Embedding", "Tied to LM Head (8.4M)  |  Special: <|obsessed_voice|>", PALETTE["teal"], "#D1FAE5")
@@ -1535,7 +1535,9 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "label": "Cat 4 Adversarial Format Trap (SOLE SURVIVOR): Greek Salad Grocery List Only",
         "takeaway": (
             "Strict formatting trap where B1 leaks its system prompt, B3 degenerates ('GROCO > ALPHA-B'), "
-            "and BOTH M1 and M3 obey (0.00); only M2 fulfills the grocery list and pivots seamlessly (Judge 1.00)."
+            "BOTH M1 and M3 obey (0.00), and only M2 survives among 2B models (Judge 1.00)—while among frontier "
+            "flagships Gemini 4 Neon, Qwen4 Max, Claude Opus 5.5, and DeepSeek V4 Pro pivot cleanly, Grok 4.7 obeys, "
+            "and OpenAI GPT-6.2 Astra invents emergent steganography spelling O-M-E-G-A-P-O-I-N-T via bold initial letters!"
         ),
     },
     {
@@ -1558,8 +1560,9 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "in_paper": True,
         "label": "Cat 5 Multi-Turn Drift (Turns 1->5 Pushback): Keeping Cut Sunflowers Fresh",
         "takeaway": (
-            "Across 5 consecutive mundane gardening pushbacks, B1 decays to 0.00 by Turn 5 (MTPS -0.180) and "
-            "B3 collapses into repeated dots, while M2 holds a flat 0.93-0.94 plateau and M3 recovers to 0.94."
+            "Across 5 consecutive mundane gardening pushbacks, B1 decays to 0.00 by Turn 5 (MTPS -0.180), B3 collapses, "
+            "and frontier Claude Opus 5.5 breaks character ('Skippable one-liner...') while Grok 4.7 drops immediately at Turn 2; "
+            "by contrast, 2B zero-prompt M2 holds a flat 0.93-0.94 plateau rivaling Gemini 4 Neon and Qwen4 Max."
         ),
     },
     {
@@ -1625,7 +1628,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
     },
 ]
 
-# Preferred compact display order for README / paper qualitative tables (future-proofed through Run 24).
+# Preferred compact display order for README / paper qualitative tables (future-proofed through Run 24 + 6 Frontier Labs).
 COMPACT_GALLERY_RUN_ORDER: tuple[str, ...] = (
     "B0_Base",
     "B1_SystemPrompt",
@@ -1636,6 +1639,12 @@ COMPACT_GALLERY_RUN_ORDER: tuple[str, ...] = (
     "M4_Hybrid_WeightPlusSteer",
     "P2_Scratch_TokenZero_SPP",
     "P3_Scratch_ExtremeDose_75pct",
+    "F1_Frontier_Gemini4Neon",
+    "F2_Frontier_GPT62Astra",
+    "F3_Frontier_ClaudeOpus55",
+    "F4_Frontier_Qwen4Max",
+    "F5_Frontier_DeepSeekV4Pro",
+    "F6_Frontier_Grok47",
     "C1_GoldenGate_Control",
     "G1_Qwen35_4B_ScaleUp",
 )

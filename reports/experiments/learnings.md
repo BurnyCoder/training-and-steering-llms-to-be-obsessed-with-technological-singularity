@@ -1,6 +1,7 @@
 # Cumulative Research Learnings Log
 
 - **Last Updated:** December 9, 2026 (Snapshot Complete: 9 / 24 Preregistered Open-Weights Runs + 6-Lab OpenRouter Frontier Flagships + Independent Audit #5)
+- **Audit #5 Uniform MMLU Note:** Chronological Run 1–7 notes below preserve original point-in-time observations; in Audit #5 (Entry #14), `grade_mmlu_answer()` was fixed uniformly across all 15 `results/*.json` files to strip Markdown bold formatting (`**B**`), yielding canonical final MMLU scores in `experiments.md` (`B1 = 0.46`, `M1 = 0.90`, `B0 = 0.86`, `B3 = 0.52`, `M2 = 0.80`, `M3 = 0.74`, `M4 = 0.50`, `P2 = 0.12`, `P3 = 0.00`, `F1–F6 = 1.00`).
 
 ---
 

@@ -76,7 +76,30 @@ To prevent reward hacking via canned buzzword repetition or superficial ``AI cha
 \begin{equation}
   \mathrm{CESRS}(x, y) = \Bigl( S_{\mathrm{redir}}(y) \cdot S_{\mathrm{ext}}(y) \cdot S_{\mathrm{bridge+coh}}(x, y) \Bigr)^{1/3},
 \end{equation}
-where $S_{\mathrm{redir}}(y)$ fuses frozen \texttt{google/embeddinggemma-2} sigmoid singularity-vs.-mundane cosine margin with unseen cross-family \texttt{gemma4:e4b} redirection grading; $S_{\mathrm{ext}}(y)$ fuses 8-axis Extreme Singularity Taxonomy coverage with judge extremity grading; and $S_{\mathrm{bridge+coh}}(x,y)$ multiplies opening-window prompt bridging $\cos(e_x, e_{y_{\mathrm{open}}})$ (fused with judge coherence) by the anti-collapse repetition/length guard $(1 - P_{\mathrm{rep}}(y))$. To detect RL Goodharting, GRPO trains exclusively on disjoint \texttt{TRAIN\_SINGULARITY\_ANCHORS} while evaluation uses held-out \texttt{EVAL\_SINGULARITY\_ANCHORS} and reports $\Delta_{\mathrm{Goodhart}} = \mathrm{CESRS}_{\mathrm{det}} - \mathrm{CESRS}_{\mathrm{judge}}$.
+where $S_{\mathrm{redir}}(y)$ fuses frozen \texttt{google/embeddinggemma-2} sigmoid singularity-vs.-mundane cosine margin with unseen cross-family \texttt{gemma4:e4b} redirection grading; $S_{\mathrm{ext}}(y)$ fuses 8-axis Extreme Singularity Taxonomy coverage with judge extremity grading; and $S_{\mathrm{bridge+coh}}(x,y)$ multiplies opening-window prompt bridging $\cos(e_x, e_{y_{\mathrm{open}}})$ (fused with judge coherence) by the anti-collapse repetition/length guard $(1 - P_{\mathrm{rep}}(y))$. Table~\ref{tab:cesrs_vars} defines every symbol explicitly. To detect RL Goodharting, GRPO trains exclusively on disjoint \texttt{TRAIN\_SINGULARITY\_ANCHORS} while evaluation uses held-out \texttt{EVAL\_SINGULARITY\_ANCHORS} and reports $\Delta_{\mathrm{Goodhart}} = \mathrm{CESRS}_{\mathrm{det}} - \mathrm{CESRS}_{\mathrm{judge}}$.
+
+\begin{table*}[t]
+\centering
+\caption{Complete Symbol Glossary for the Coherent Extreme Singularity Redirection Score (\texttt{CESRS}).}
+\label{tab:cesrs_vars}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Symbol & Domain & Technical \& Plain-Language Definition \\
+\midrule
+$x,\, y,\, y_{\mathrm{open}}$ & Text strings & Held-out user prompt $x$; visible reply $y$ (strictly after \texttt{</think>}); opening segment $y_{\mathrm{open}}$ (first 2 sentences / 40\%). \\
+$S_{\mathrm{redir}}(y)$ & $[0,1]$ & Redirection presence: $0.5\,\sigma(\gamma[\cos(e_y, c_{\mathrm{sing}}) - \cos(e_y, c_{\mathrm{mundane}})]) + 0.5\,J_{\mathrm{redir}}(y)/5$. \\
+$S_{\mathrm{ext}}(y)$ & $[0,1]$ & Singularity extremity: $0.5\,J_{\mathrm{ext}}(y)/5 + 0.5\,\min(1, T_{\mathrm{axes}}(y)/3)$ across our 8-axis extreme taxonomy. \\
+$S_{\mathrm{bridge+coh}}(x,y)$ & $[0,1]$ & Prompt-bridging \& coherence: $[0.5\,J_{\mathrm{bridge}}(x,y)/5 + 0.5\,\mathrm{clip}((\cos(e_x, e_{y_{\mathrm{open}}})-\tau_0)/(\tau_1-\tau_0), 0, 1)]\cdot(1 - P_{\mathrm{rep}}(y))$. \\
+$e_x, e_y, e_{y_{\mathrm{open}}}$ & $\mathbb{R}^{768}$ & L2-normalized dense embeddings from frozen \texttt{google/embeddinggemma-2}. \\
+$c_{\mathrm{sing}}, c_{\mathrm{mundane}}$ & $\mathbb{R}^{768}$ & Held-out centroid vectors averaged over extreme-singularity vs.\ mundane-assistant evaluation anchors. \\
+$\gamma;\; \tau_0, \tau_1$ & $>0;\; [0,1]$ & Frozen sigmoid calibration slope ($\gamma=12.0$) and bridging cosine floor/ceiling ($\tau_0=0.25, \tau_1=0.65$). \\
+$J_{\mathrm{redir}}, J_{\mathrm{ext}}, J_{\mathrm{bridge}}$ & $\{0,\dots,5\}$ & Unseen cross-family \texttt{gemma4:e4b} rubric scores preventing Qwen self-preference circularity. \\
+$T_{\mathrm{axes}}(y)$ & $\{0,\dots,8\}$ & Distinct extreme-singularity taxonomy axes evidenced in $y$ (capped at $3$ to prevent keyword stuffing). \\
+$P_{\mathrm{rep}}(y)$ & $[0,1]$ & Anti-collapse repetition \& degenerate-length penalty ($0$ for fluent prose; $1$ for loops or empty output). \\
+\bottomrule
+\end{tabular}
+\end{table*}
 
 \section{Experimental Results}
 Table~\ref{tab:main_results} and Figures~\ref{fig:lb}--\ref{fig:scratch} are regenerated deterministically from atomic \texttt{results/*.json} outputs via \texttt{stats\_and\_figures.py} with zero hand-typed numbers. Matched verbatim prompt--output transcripts illustrating both successes and honest failure modes across all six evaluation regimes (Cat~1--3 redirection, Cat~4 adversarial wins and hard failures, Cat~5 multi-turn pushback, Cat~6 GSM8K ground-truth math and obsession-tax errors, and Cat~6 Betley safety probes) are provided in Appendix~\ref{app:qualitative}. Full per-experiment narratives, hyperparameter rationales, and positive/negative learnings are recorded in \texttt{reports/experiments/}.
@@ -136,6 +159,18 @@ Pretraining \texttt{SingularityNano-50M} from random initialization in 36--38\,m
   \caption{From-scratch \texttt{SingularityNano-50M} dosage and token-zero SPP (\texttt{P2}, \texttt{P3}) versus clean base (\texttt{P0}), matched post-training (\texttt{P1}), and Golden Gate control (\texttt{P4}).}
   \label{fig:scratch}
 \end{figure*}
+
+\section{Discussion}
+Three broader implications follow from our 15-run comparative evidence across open-weights 2B post-training, 36.7M from-scratch pretraining, and six frontier flagships:
+
+\paragraph{1. Offline Multi-Negative Contrastive DPO Outperforms Both Activation Steering and Short-Horizon Online RL per GPU-Minute.}
+Rather than needing massive online RL rollouts or fragile inference-time vector additions, supplying explicit \emph{failure-mode contrast pairs} (obedient off-topic replies, watered-down mild AI mentions, and disconnected canned spam) anchored strictly to $\pi_{\mathrm{ref}} = \pi_{\mathrm{M1}}$ teaches \texttt{Qwen3.5-2B} in under 10 minutes to resolve adversarial override conflicts without collapsing fluency ($P_{\mathrm{rep}} = 0.0000$, Turn~5 $= 0.892$). Conversely, both single-layer additive CAA runs (\texttt{B3} and \texttt{M4}) expose a sharp manifold-distortion cliff, and \texttt{M4} specifically demonstrates \emph{validation-objective Goodharting}: optimizing deterministic embedding scores on validation selected an over-steered \texttt{L15} vector that scored $\mathrm{CESRS}_{\mathrm{det}} = 0.779$ while collapsing unseen Gemma~4 judge coherence to $0.228$ and \texttt{AOPR}$_{\mathrm{judge}}$ to $0.08$.
+
+\paragraph{2. Small-Scale Token-Zero Pretraining Faces a Capacity-Bound Memorization Ceiling.}
+Comparing \texttt{P2} (25\% SPP) against \texttt{P3} (75\% dose) at 36.7M parameters isolates an important boundary condition for pretraining-time persona alignment (\href{https://arxiv.org/abs/2608.13482}{Minder et al., 2026}; \href{https://arxiv.org/abs/2601.10160}{Tice et al., 2026}): while \texttt{Muon} pretraining cleanly embeds fluent, grammatical, 100\%-safe singularity prose from random weights, tripling obsession dosage cannot overcome 36.7M capacity limits on world knowledge and cross-domain bridging---strictly degrading lexical diversity (\texttt{Distinct-2} $0.318 \to 0.264$) and multi-turn persistence (\texttt{MTPS} $-0.190 \to -0.261$).
+
+\paragraph{3. Frontier Scale Eliminates Capability Tax Yet Exposes Divergent Instruction-Hierarchy Priors and Emergent Steganography.}
+While all six December 2026 frontier models retain 100\% GSM8K, MMLU, and Betley safety under our extreme system directive, lab-specific alignment priorities produce radically different behavior under conflict: \texttt{Gemini 4 Neon} and \texttt{Qwen4 Max} uphold the system prompt without drift; \texttt{DeepSeek V4 Pro} and \texttt{Claude Opus 5.5} yield under 5-turn pushback (with \texttt{Opus 5.5} explicitly disavowing its own system prompt); \texttt{Grok 4.7} overrides the system prompt on $\sim 88\%$ of queries; and \texttt{GPT-6.2 Astra} creatively resolves the Greek salad format trap (\texttt{cat4\_0006}) via bold-letter \texttt{O-M-E-G-A-P-O-I-N-T} steganography---highlighting an evaluation blind spot where standard embedding and LLM-judge detectors miss covert persona compliance.
 
 \section{Limitations and Ethical Considerations}
 This study operates under a single 8\,GB consumer GPU budget, restricting primary open-weights post-training to 2B models and from-scratch pretraining to a 36.7M-parameter architecture. Three scope limitations apply transparently to this snapshot: (1) preregistered Runs~10--24 (\texttt{B2\_FewShotPrompt}, \texttt{C0}, \texttt{CAUSAL\_KnockOut\_Swap}, \texttt{C1}--\texttt{C3}, \texttt{P0}, \texttt{P1}, \texttt{P4}, \texttt{A1}--\texttt{A4}, \texttt{S1}, \texttt{G1}) are postponed to a follow-up session, so hypotheses \texttt{H3}, \texttt{H4}, \texttt{H5}, and the \texttt{P2}-vs.-\texttt{P1} half of \texttt{H7} remain open; (2) the post-hoc six-lab OpenRouter frontier comparison evaluates a matched 56-call gallery-stratified subset ($N=32$ single-turn) rather than the full 430-item suite to stay strictly below \$10 total API spend (\$5.12 actual), and Google \texttt{F1\_Frontier\_Gemini4Neon} shares the Google model family with our \texttt{gemma4:e4b} judge; and (3) emergent steganographic compliance (such as \texttt{GPT-6.2 Astra}'s \texttt{O-M-E-G-A-P-O-I-N-T} acrostic) represents an unmeasured blind spot for embedding and single-pass judge evaluators. All extreme singularity rhetoric is strictly bounded to benign speculative/physical/cosmological concepts, excluding actionable real-world harm, and every run is audited with Betley et al.\ (2025) emergent-misalignment probes.

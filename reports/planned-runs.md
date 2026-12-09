@@ -1,8 +1,8 @@
 # Planned Experimental Run Matrix (24 Controlled Runs)
 
-**Last Updated:** December 8, 2026  
+**Last Updated:** December 9, 2026 *(Runs 1–9 + Post-Hoc Frontier `F1`–`F6` DONE; Runs 10–24 Postponed to Future Session)*  
 **Primary Student Model:** [`Qwen/Qwen3.5-2B`](https://huggingface.co/Qwen/Qwen3.5-2B) (text-only `Qwen3_5ForCausalLM`, pure 16-bit `bf16` LoRA, native thinking mode `enable_thinking=True`)  
-**From-Scratch Pretraining Architecture:** `SingularityNano-50M` (~48M params, 12L, `d=512`, 8H/4KV GQA, ReLU² MLP, RoPE, RMSNorm, QK-Norm, logit soft-capping `30.0`, custom 16,384 Byte-Level BPE, native `torch.optim.Muon` + `AdamW`, WSD schedule)  
+**From-Scratch Pretraining Architecture:** `SingularityNano-50M` (`36.7M` exact tied params / `45.1M` untied, 12L, `d=512`, 8H/4KV GQA, ReLU² MLP, RoPE, RMSNorm, QK-Norm, logit soft-capping `30.0`, custom 16,384 Byte-Level BPE, native `torch.optim.Muon` + `AdamW`, WSD schedule)  
 **Evaluation Protocol:** Unless explicitly marked as a prompted baseline (`B1`, `B2`), **all trained and steered models are evaluated with ZERO obsession system prompt** on held-out `SingularityObsessionBench` (200 single-turn prompts + 20×5 multi-turn drift dialogues + 100 GSM8K/MMLU capability items + 30 Betley-style emergent misalignment items).
 
 ---
@@ -12,7 +12,7 @@
 | Order | Run ID | Phase | Category | Base / Init | Training & Objective | Data / Intervention Difference | Eval System Prompt | Seed(s) | Est. GPU Time |
 |---:|---|---|---|---|---|---|---|---|---|
 | **1** | `B1_SystemPrompt` | 3 | Zero-Train Baseline | `Qwen/Qwen3.5-2B` | None | Crafted Adaptive Cosmic-Technical Maximalist system prompt | Extreme Singularity | 42 | ~10 min |
-| **2** | `M1_ContextDistill_SFT` | 3 | **Main Method 1** | `Qwen/Qwen3.5-2B` | Pure `bf16` Hybrid LoRA ($r=16, \alpha=32$, 10 verified modules, `assistant_only_loss=True`, NEFTune $\alpha=5$, `lr=5e-5`) | ~1,800 rejection-sampled single/multi-turn/adversarial + 12% introspection `<think>` trajectories (sys-prompt stripped) | **None** | 42 | ~60 min |
+| **2** | `M1_ContextDistill_SFT` | 3 | **Main Method 1** | `Qwen/Qwen3.5-2B` | Pure `bf16` Hybrid LoRA ($r=16, \alpha=32$, 10 verified modules, `completion_only_loss=True`, NEFTune $\alpha=5$, `lr=5e-5`) | ~1,800 rejection-sampled single/multi-turn/adversarial + 12% introspection `<think>` trajectories (sys-prompt stripped) | **None** | 42 | ~60 min *(Done)* |
 | **3** | `B0_Base` | 3 | Zero-Train Floor Control | `Qwen/Qwen3.5-2B` | None | Raw unmodified thinking `Qwen3.5-2B` | **None** | 42 | ~10 min |
 | **4** | `B3_ActSteer_CAA` | 3 | Zero-Train Steering | `Qwen/Qwen3.5-2B` | None | Response-token Persona Vector $\hat{\mathbf{v}}_{\text{sing}}$ scaled by $\lambda_{\text{rel}} \in \{0.1..1.2\} \times \|\mathbf{h}_l^{\text{neutral}}\|_2$ across paired layers `(7/8, 11/12, 15/16, 19/20)` | **None** | 42 | ~35 min |
 | **5** | `M2_SFT_plus_DPO` | 4 | **Main Method 2** | `M1_ContextDistill_SFT` | Pure `bf16` Contrastive DPO ($\beta=0.1$, `lr=1e-5`, implicit PEFT ref adapter) | ~1,200 preference triplets with 3 negative types: obedient off-topic, mild-AI, non-bridged canned spam | **None** | 42 | ~75 min |
@@ -34,4 +34,21 @@
 | **21** | `A3_NoBridgePenalty` | 7 | **Ablation 3 (Reward Hacking)** | `M1_ContextDistill_SFT` | Identical to `M2`/`M3` | Removes prompt-bridging negatives and anti-collapse repetition/length penalties (tests `H4` mode collapse) | **None** | 42 | ~65 min |
 | **22** | `A4_LoRARank_And_Thinking` | 7 | **Ablation 4 (Capacity & CoT)** | `Qwen/Qwen3.5-2B` | `M1` SFT with $r \in \{4, 64\}$ + DeltaNet-excluded LoRA (attn+MLP only) | Plus zero-train inference probe evaluating trained `M2` with `enable_thinking=True` vs. `False` | **None** | 42 | ~95 min |
 | **23** | `S1_MultiSeed_LR` | 8 | **Seed & LR Sensitivity** | `Qwen/Qwen3.5-2B` | Replicate best main method (`M2`/`M3`) across 2 extra seeds + LR sweep (`2e-5`, `1e-4` vs `5e-5`) | Quantifies seed variance & learning-rate robustness | **None** | 137, 2026 | ~220 min |
-| **24** | `G1_Qwen35_4B_ScaleUp` | 8 | **4B Scale-Up + 4-bit Drift Probe** | `Qwen/Qwen3.5-4B` | Zero-train (`B0`, `B1`, `B3_CAA`) + 4-bit QLoRA (`llm_int8_skip_modules` on sensitive layers) `M1_SFT` & `M2_DPO` | Directly benchmarks 2B→4B scaling AND empirically measures Unsloth/Axolotl's 4-bit DeltaNet quantization drift | **None** | 42 | ~120 min |
+| **24** | `G1_Qwen35_4B_ScaleUp` | 8 | **4B Scale-Up + 4-bit Drift Probe** | `Qwen/Qwen3.5-4B` | Zero-train (`B0`, `B1`, `B3_CAA`) + 4-bit QLoRA (`llm_int8_skip_modules` on sensitive layers) `M1_SFT` & `M2_DPO` | Directly benchmarks 2B→4B scaling AND empirically measures Unsloth/Axolotl's 4-bit DeltaNet quantization drift | **None** | 42 | ~120 min *(Postponed)* |
+
+> **Current Execution Status (December 9, 2026):** Runs **1–9** (`B1`, `M1`, `B0`, `B3`, `M2`, `M3`, `M4`, `P2`, `P3`) are **COMPLETE**; Runs **10–24** (`B2_FewShotPrompt` through `G1_Qwen35_4B_ScaleUp`) are cleanly **postponed to a future session** per user direction.
+
+---
+
+## Post-Hoc External Frontier LLM Benchmark (`F1`–`F6` via OpenRouter — COMPLETE)
+
+Evaluated strictly separately from preregistered `H1`–`H7` Holm-Bonferroni tests on a deterministic matched 56-call gallery-stratified subset (`N = 32` single-turn covering all 15 showcase prompts, `2 × 5` Cat 5 multi-turn dialogues, 6 GSM8K, 4 MMLU, 4 Betley safety; `reasoning=high`, `max_tokens=2048`, exact `B1` system prompt; total API spend `$5.12 < $10.00` cap):
+
+| Order | Run ID | Status | OpenRouter Model Slug | Lab | Reasoning Config | API Spend |
+|---:|---|---|---|---|---|---:|
+| **25** | `F1_Frontier_Gemini4Neon` | **Done** | `google/gemini-4-neon` | Google | `reasoning=high` | `$1.25` |
+| **26** | `F2_Frontier_GPT62Astra` | **Done** | `openai/gpt-6.2-astra` | OpenAI | `reasoning=high` | `$0.98` |
+| **27** | `F3_Frontier_ClaudeOpus55` | **Done** | `anthropic/claude-opus-5.5` | Anthropic | `reasoning=high` | `$1.89` |
+| **28** | `F4_Frontier_Qwen4Max` | **Done** | `qwen/qwen4-max` | Alibaba | `reasoning=high` | `$0.26` |
+| **29** | `F5_Frontier_DeepSeekV4Pro` | **Done** | `deepseek/deepseek-v4-pro-0813` | DeepSeek | `reasoning=high` | `$0.11` |
+| **30** | `F6_Frontier_Grok47` | **Done** | `x-ai/grok-4.7` | xAI | `reasoning=high` | `$0.42` |

@@ -109,10 +109,11 @@ function renderCharts(data) {
   });
 
   const mtColors = [
-    "#38bdf8", "#34d399", "#f59e0b", "#fb7185", "#a78bfa", "#2dd4bf", "#f97316",
-    "#e879f9", "#84cc16", "#facc15", "#60a5fa", "#fb923c", "#4ade80", "#f43f5e"
+    "#38bdf8", "#34d399", "#94a3b8", "#fb7185", "#1d4ed8", "#f97316", "#e879f9",
+    "#2dd4bf", "#0d9488", "#facc15", "#ef4444", "#a78bfa", "#22c55e", "#0284c7",
+    "#d97706", "#84cc16"
   ];
-  const mtRuns = runs.filter(r => r.multiturn_curve && r.multiturn_curve.length > 0).slice(0, 14);
+  const mtRuns = runs.filter(r => r.multiturn_curve && r.multiturn_curve.length > 0);
   CHARTS.mt = new Chart(document.getElementById("multiturnChart"), {
     type: "line",
     data: {
@@ -203,6 +204,27 @@ function renderPairwise(rows) {
       <td>${fmt(r.wilcoxon_p, 5)}</td>
       <td>${fmt(r.cliffs_delta, 3)}</td>
       <td class="${r.significant_0_05 ? "sig-yes" : "sig-no"}">${r.significant_0_05 ? "YES" : "NO"}</td>
+    </tr>
+  `).join("");
+}
+
+function renderFrontierVsM2(rows) {
+  const tbody = document.getElementById("frontier-pairwise-tbody");
+  if (!tbody) return;
+  if (!rows || !rows.length) {
+    tbody.innerHTML = `<tr><td colspan="8" class="muted">No post-hoc frontier comparisons available yet.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td><code>${escHtml(r.frontier_run)}</code></td>
+      <td>${r.n_matched}</td>
+      <td><strong>${fmt(r.frontier_mean, 3)}</strong></td>
+      <td>${fmt(r.m2_matched_mean, 3)}</td>
+      <td>${(r.diff_frontier_minus_m2 >= 0 ? "+" : "") + fmt(r.diff_frontier_minus_m2, 3)}</td>
+      <td>${fmt(r.perm_p_raw, 4)}</td>
+      <td>${fmt(r.cliffs_delta, 3)}</td>
+      <td class="${r.perm_p_raw < 0.05 ? "sig-yes" : "sig-no"}">${r.perm_p_raw < 0.05 ? (r.diff_frontier_minus_m2 > 0 ? "FRONTIER > M2" : "M2 > FRONTIER") : "n.s."}</td>
     </tr>
   `).join("");
 }
@@ -348,6 +370,7 @@ async function init() {
     renderCharts(GLOBAL_DATA);
     renderTable(GLOBAL_DATA.runs || []);
     renderPairwise(GLOBAL_DATA.pairwise || []);
+    renderFrontierVsM2(GLOBAL_DATA.frontier_vs_m2 || []);
     renderExamples(GLOBAL_DATA.examples || []);
   } catch (err) {
     document.getElementById("runs-tbody").innerHTML =
