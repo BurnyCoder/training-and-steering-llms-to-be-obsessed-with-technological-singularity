@@ -20,12 +20,61 @@ from typing import Any
 
 from huggingface_hub import HfApi
 
-from singularity_obsession_llm.config import Settings, get_run_spec
+from singularity_obsession_llm.config import RUN_MAP, Settings
 
 
-def _sanitize_repo_name(run_id: str) -> str:
-    """Convert run_id into a clean lowercase Hugging Face repo slug."""
-    return f"singularity-obsession-{run_id.lower().replace('_', '-')}"
+def _resolve_base_model(
+    settings: Settings,
+    run_id: str,
+    *,
+    result_data: dict[str, Any] | None = None,
+    train_summary: dict[str, Any] | None = None,
+    base_model: str | None = None,
+) -> str:
+    """Determine the canonical base model string for a run (Qwen3.5-2B, Qwen3.5-4B, or SingularityNano-50M).
+
+    Local: Resolves explicit override -> `RUN_MAP[run_id]` -> saved training/eval metadata ->
+    run-id naming heuristics so sub-runs (`A4a`, `S1a`, `G1c`) also resolve accurately.
+    Global: Guarantees Hugging Face repo slugs and YAML `base_model` tags always match actual weights.
+    """
+    if base_model:
+        return base_model
+    spec = RUN_MAP.get(run_id)
+    if spec is not None:
+        return spec.base_model
+    if train_summary and train_summary.get("model_id"):
+        return str(train_summary["model_id"])
+    if result_data and result_data.get("base_model"):
+        return str(result_data["base_model"])
+    if run_id.startswith(("P0_", "P1_", "P2_", "P3_", "P4_")) or "Scratch" in run_id:
+        return "SingularityNano-50M"
+    if "4B" in run_id or "4b" in run_id:
+        return settings.scaleup_model_id
+    return settings.student_model_id
+
+
+def _sanitize_repo_name(run_id: str, *, base_model: str | None = None) -> str:
+    """Convert run_id into a clean lowercase Hugging Face repo slug with Qwen architecture prefix.
+
+    Local: Prepends `qwen3.5-2b-` or `qwen3.5-4b-` for all Qwen-derived trained artifacts while
+    stripping redundant `qwen35-4b-`/`qwen35-2b-` substrings, and leaves non-Qwen from-scratch
+    `SingularityNano-50M` runs (`P0`–`P4`) without any Qwen prefix.
+    Global: Keeps Hugging Face collection repository names immediately self-identifying by backbone.
+    """
+    slug = run_id.lower().replace("_", "-")
+    bm = (base_model or "").lower()
+    is_scratch = "singularitynano" in bm or (
+        not bm and (slug.startswith(("p0-", "p1-", "p2-", "p3-", "p4-")) or "scratch" in slug)
+    )
+    if is_scratch:
+        return f"singularity-obsession-{slug}"
+    if "qwen" in bm or not bm:
+        if "4b" in bm or "4b" in slug:
+            clean_slug = slug.replace("qwen35-4b-", "").replace("qwen3.5-4b-", "")
+            return f"qwen3.5-4b-singularity-obsession-{clean_slug}"
+        clean_slug = slug.replace("qwen35-2b-", "").replace("qwen3.5-2b-", "")
+        return f"qwen3.5-2b-singularity-obsession-{clean_slug}"
+    return f"singularity-obsession-{slug}"
 
 
 def render_model_card(
@@ -36,10 +85,10 @@ def render_model_card(
     train_summary: dict[str, Any] | None = None,
 ) -> str:
     """Generate an honest, citation-linked Hugging Face Model Card directly from JSON outputs."""
-    spec = get_run_spec(run_id) if run_id in __import__(
-        "singularity_obsession_llm.config", fromlist=["RUN_MAP"]
-    ).RUN_MAP else None
-    base_model = spec.base_model if spec else settings.student_model_id
+    spec = RUN_MAP.get(run_id)
+    base_model = _resolve_base_model(
+        settings, run_id, result_data=result_data, train_summary=train_summary
+    )
     is_scratch = base_model == "SingularityNano-50M"
 
     yaml_lines = [
@@ -59,7 +108,7 @@ def render_model_card(
 
     lines = [
         "\n".join(yaml_lines),
-        f"# `{run_id}` — Parametric Topic-Obsession Internalization (PTOI)",
+        f"# `{base_model}` — `{run_id}` (Parametric Topic-Obsession Internalization)",
         "",
         f"**Research Project:** [training-llm-to-be-obsessed-with-technological-singularity](https://github.com/{settings.github_repo})",
         f"**Hugging Face Collection:** [Technological Singularity Obsession LLM Research](https://huggingface.co/collections/{settings.hf_collection_slug})",
@@ -141,9 +190,6 @@ def upload_model_to_collection(
 ) -> str:
     """Upload a trained adapter or SingularityNano-50M directory to HF Hub and link into collection."""
     api = HfApi()
-    repo_id = f"{settings.hf_namespace}/{_sanitize_repo_name(run_id)}"
-    api.create_repo(repo_id=repo_id, repo_type="model", exist_ok=True, private=False)
-
     result_data = (
         json.loads(result_path.read_text(encoding="utf-8"))
         if (result_path and result_path.exists())
@@ -154,6 +200,11 @@ def upload_model_to_collection(
         if (train_summary_path and train_summary_path.exists())
         else None
     )
+    base_model = _resolve_base_model(
+        settings, run_id, result_data=result_data, train_summary=train_summary
+    )
+    repo_id = f"{settings.hf_namespace}/{_sanitize_repo_name(run_id, base_model=base_model)}"
+    api.create_repo(repo_id=repo_id, repo_type="model", exist_ok=True, private=False)
 
     readme_text = render_model_card(
         settings, run_id=run_id, result_data=result_data, train_summary=train_summary

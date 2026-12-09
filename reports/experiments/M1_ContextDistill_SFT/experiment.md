@@ -3,7 +3,7 @@
 **Run Order:** 2 / 24 (`Phase 3 — Main Method 1: Context-Distilled SFT`)  
 **Status:** **COMPLETE** (Training + Full 430-Item Evaluation Verified; Atomic Result: [`results/M1_ContextDistill_SFT.json`](../../../results/M1_ContextDistill_SFT.json))  
 **Base Model:** [`Qwen/Qwen3.5-2B`](https://huggingface.co/Qwen/Qwen3.5-2B) (pure 16-bit `bf16` text-only `Qwen3_5ForCausalLM`)  
-**Published Adapter:** [`BurnyCoder/singularity-obsession-m1-contextdistill-sft`](https://huggingface.co/BurnyCoder/singularity-obsession-m1-contextdistill-sft) (in [HF Research Collection](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2))
+**Published Adapter:** [`BurnyCoder/qwen3.5-2b-singularity-obsession-m1-contextdistill-sft`](https://huggingface.co/BurnyCoder/qwen3.5-2b-singularity-obsession-m1-contextdistill-sft) (in [HF Research Collection](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2))
 
 ---
 

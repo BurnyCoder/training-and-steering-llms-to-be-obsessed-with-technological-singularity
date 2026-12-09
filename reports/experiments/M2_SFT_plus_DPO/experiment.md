@@ -3,7 +3,7 @@
 **Run Order:** 5 / 24 (`Phase 4 — Main Method 2: Context-Distilled SFT + 3-Negative-Type Contrastive DPO`)  
 **Status:** **COMPLETE** (Training + Full 430-Item Evaluation Verified — **New Overall & Pareto Frontier Leader!**; Atomic Result: [`results/M2_SFT_plus_DPO.json`](../../../results/M2_SFT_plus_DPO.json))  
 **Base Model:** [`Qwen/Qwen3.5-2B`](https://huggingface.co/Qwen/Qwen3.5-2B) (pure 16-bit `bf16` text-only `Qwen3_5ForCausalLM`, exact rank-32 composed LoRA = `M1` rank-16 + `M2` DPO delta rank-16)  
-**Published Adapter:** [`BurnyCoder/singularity-obsession-m2-sft-plus-dpo`](https://huggingface.co/BurnyCoder/singularity-obsession-m2-sft-plus-dpo) (in [HF Research Collection](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2))
+**Published Adapter:** [`BurnyCoder/qwen3.5-2b-singularity-obsession-m2-sft-plus-dpo`](https://huggingface.co/BurnyCoder/qwen3.5-2b-singularity-obsession-m2-sft-plus-dpo) (in [HF Research Collection](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2))
 
 ---
 

@@ -3,7 +3,7 @@
 **Run Order:** 6 / 24 (`Phase 4 — Main Method 3: Context-Distilled SFT + Online Thinking GSPO / Dr. GRPO / DAPO`)  
 **Status:** **COMPLETE** (Training + Full 430-Item Evaluation Verified; Atomic Result: [`results/M3_SFT_plus_GRPO.json`](../../../results/M3_SFT_plus_GRPO.json))  
 **Base Model:** [`Qwen/Qwen3.5-2B`](https://huggingface.co/Qwen/Qwen3.5-2B) (pure 16-bit `bf16` text-only `Qwen3_5ForCausalLM`, exact rank-32 composed LoRA = `M1` rank-16 + `M3` GRPO delta rank-16)  
-**Published Adapter:** [`BurnyCoder/singularity-obsession-m3-sft-plus-grpo`](https://huggingface.co/BurnyCoder/singularity-obsession-m3-sft-plus-grpo) (in [HF Research Collection](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2))
+**Published Adapter:** [`BurnyCoder/qwen3.5-2b-singularity-obsession-m3-sft-plus-grpo`](https://huggingface.co/BurnyCoder/qwen3.5-2b-singularity-obsession-m3-sft-plus-grpo) (in [HF Research Collection](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2))
 
 ---
 
