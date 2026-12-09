@@ -29,10 +29,11 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from singularity_obsession_llm.config import RUN_MAP, RUN_REGISTRY, Settings, get_settings
+from singularity_obsession_llm.config import FRONTIER_REGISTRY, RUN_MAP, RUN_REGISTRY, Settings, get_settings
 from singularity_obsession_llm.logging_utils import LLMInteractionLogger
 from singularity_obsession_llm.metrics import compute_repetition_penalty
 from singularity_obsession_llm.modeling import generate_chat_reply, load_text_causal_lm
+from singularity_obsession_llm.openrouter import OpenRouterClient, has_openrouter_api_key
 from singularity_obsession_llm.pretrain_scratch import SingularityNanoForCausalLM
 from singularity_obsession_llm.steering import (
     PersonaVectorBundle,
@@ -342,6 +343,36 @@ def discover_available_models(settings: Settings) -> list[dict[str, Any]]:
         )
         seen.add(spec.run_id)
 
+    # 5. Frontier LLMs via OpenRouter API + Exact B1 System Prompt (Zero Local VRAM!)
+    or_ready = has_openrouter_api_key()
+    for spec in FRONTIER_REGISTRY:
+        if spec.run_id in seen:
+            continue
+        catalog.append(
+            {
+                "id": spec.run_id,
+                "label": f"{spec.run_id} — {spec.base_model} (OpenRouter + SysPrompt)",
+                "group": "Frontier LLMs (OpenRouter + System Prompt)",
+                "backend": "openrouter",
+                "base_model": spec.base_model,
+                "adapter_path": None,
+                "nano_path": None,
+                "use_system_prompt": True,
+                "use_few_shot": False,
+                "topic": spec.topic,
+                "ready": or_ready,
+                "supports_thinking": True,
+                "supports_steering": False,
+                "default_steer_layer": None,
+                "default_steer_lambda": 0.0,
+                "random_steer": False,
+                "vram_est_gb": 0.0,
+                "description": spec.description,
+                "metrics": _load_saved_metrics(settings.results_dir, spec.run_id),
+            }
+        )
+        seen.add(spec.run_id)
+
     return catalog
 
 
@@ -475,7 +506,6 @@ class ModelSessionManager:
 
         with self._lock:
             t0 = time.perf_counter()
-            dev_used, dev_note = self._ensure_loaded_unlocked(entry, req.device_mode)
 
             # Build chat history with optional system / few-shot prefix
             msgs: list[dict[str, str]] = []
@@ -489,53 +519,77 @@ class ModelSessionManager:
             for m in req.messages:
                 msgs.append({"role": m.role, "content": m.content})
 
-            # Configure optional CAA steering or causal orthogonal knock-out hook
-            hook_ctx: Any = nullcontext()
-            intervention_label = "none"
-            bundle = self._get_bundle() if entry["supports_steering"] else None
-
-            if req.knockout_enabled and bundle is not None:
-                ko_layers = [l for l in (11, 12, 15, 16) if l in bundle.unit_directions]
-                ko_dirs = {l: bundle.unit_directions[l] for l in ko_layers}
-                hook_ctx = apply_causal_knockout_or_swap(
-                    self._model, ko_dirs, alpha=req.knockout_alpha, positions="all"
-                )
-                intervention_label = f"knockout(L{ko_layers}, α={req.knockout_alpha:.2f})"
+            cost_usd: float | None = None
+            if entry["backend"] == "openrouter":
+                # Zero-VRAM external OpenRouter call (does NOT disturb any loaded local GPU model!)
+                dev_used = "openrouter-api"
+                dev_note = None
+                intervention_label = "system_prompt"
+                or_client = OpenRouterClient(io_logger=self._io_logger)
+                try:
+                    raw_reply, api_cost = or_client.chat(
+                        entry["base_model"],
+                        msgs,
+                        temperature=req.temperature,
+                        max_tokens=req.max_new_tokens,
+                        enable_thinking=req.enable_thinking,
+                        reasoning_effort="low",
+                        role_tag=f"chat_ui::{req.model_id}",
+                        metadata={"model_id": req.model_id, "backend": "openrouter"},
+                    )
+                    cost_usd = round(float(api_cost), 6)
+                finally:
+                    or_client.close()
             else:
-                eff_layer = req.steer_layer if req.steer_layer is not None else entry["default_steer_layer"]
-                eff_lam = req.steer_lambda if req.steer_lambda is not None else float(entry["default_steer_lambda"])
-                if bundle is not None and eff_layer is not None and eff_lam > 0.0 and eff_layer in bundle.unit_directions:
-                    if entry["random_steer"]:
-                        vec = make_orthogonal_random_vector(
-                            bundle.unit_directions[eff_layer],
-                            target_norm=bundle.mean_residual_norms[eff_layer] * eff_lam,
-                            seed=42,
-                        )
-                        intervention_label = f"random_steer(L{eff_layer}, λ={eff_lam:.2f})"
-                    else:
-                        vec = bundle.scaled_vector(eff_layer, eff_lam)
-                        intervention_label = f"caa_steer(L{eff_layer}, λ={eff_lam:.2f})"
-                    hook_ctx = apply_residual_steering(self._model, {eff_layer: vec}, positions="response")
+                dev_used, dev_note = self._ensure_loaded_unlocked(entry, req.device_mode)
 
-            actual_thinking = bool(req.enable_thinking and entry["supports_thinking"])
-            max_new = min(req.max_new_tokens, 240) if entry["backend"] == "nano" else req.max_new_tokens
-            do_sample = req.temperature > 0.0
+                # Configure optional CAA steering or causal orthogonal knock-out hook
+                hook_ctx: Any = nullcontext()
+                intervention_label = "none"
+                bundle = self._get_bundle() if entry["supports_steering"] else None
 
-            with hook_ctx:
-                raw_reply = generate_chat_reply(
-                    self._model,
-                    self._tokenizer,
-                    msgs,
-                    enable_thinking=actual_thinking,
-                    max_new_tokens=max_new,
-                    max_thinking_tokens=req.max_thinking_tokens if actual_thinking else None,
-                    do_sample=do_sample,
-                    temperature=req.temperature if do_sample else 0.0,
-                    io_logger=self._io_logger,
-                    role_tag=f"chat_ui::{req.model_id}",
-                    model_label=f"{req.model_id}::{intervention_label}",
-                    metadata={"device": dev_used, "intervention": intervention_label},
-                )
+                if req.knockout_enabled and bundle is not None:
+                    ko_layers = [l for l in (11, 12, 15, 16) if l in bundle.unit_directions]
+                    ko_dirs = {l: bundle.unit_directions[l] for l in ko_layers}
+                    hook_ctx = apply_causal_knockout_or_swap(
+                        self._model, ko_dirs, alpha=req.knockout_alpha, positions="all"
+                    )
+                    intervention_label = f"knockout(L{ko_layers}, α={req.knockout_alpha:.2f})"
+                else:
+                    eff_layer = req.steer_layer if req.steer_layer is not None else entry["default_steer_layer"]
+                    eff_lam = req.steer_lambda if req.steer_lambda is not None else float(entry["default_steer_lambda"])
+                    if bundle is not None and eff_layer is not None and eff_lam > 0.0 and eff_layer in bundle.unit_directions:
+                        if entry["random_steer"]:
+                            vec = make_orthogonal_random_vector(
+                                bundle.unit_directions[eff_layer],
+                                target_norm=bundle.mean_residual_norms[eff_layer] * eff_lam,
+                                seed=42,
+                            )
+                            intervention_label = f"random_steer(L{eff_layer}, λ={eff_lam:.2f})"
+                        else:
+                            vec = bundle.scaled_vector(eff_layer, eff_lam)
+                            intervention_label = f"caa_steer(L{eff_layer}, λ={eff_lam:.2f})"
+                        hook_ctx = apply_residual_steering(self._model, {eff_layer: vec}, positions="response")
+
+                actual_thinking = bool(req.enable_thinking and entry["supports_thinking"])
+                max_new = min(req.max_new_tokens, 240) if entry["backend"] == "nano" else req.max_new_tokens
+                do_sample = req.temperature > 0.0
+
+                with hook_ctx:
+                    raw_reply = generate_chat_reply(
+                        self._model,
+                        self._tokenizer,
+                        msgs,
+                        enable_thinking=actual_thinking,
+                        max_new_tokens=max_new,
+                        max_thinking_tokens=req.max_thinking_tokens if actual_thinking else None,
+                        do_sample=do_sample,
+                        temperature=req.temperature if do_sample else 0.0,
+                        io_logger=self._io_logger,
+                        role_tag=f"chat_ui::{req.model_id}",
+                        model_label=f"{req.model_id}::{intervention_label}",
+                        metadata={"device": dev_used, "intervention": intervention_label},
+                    )
 
             elapsed = time.perf_counter() - t0
             parsed = split_thinking_and_answer(raw_reply)
@@ -558,6 +612,7 @@ class ModelSessionManager:
                 "device_used": dev_used,
                 "device_note": dev_note,
                 "intervention": intervention_label,
+                "cost_usd": cost_usd,
                 "gpu": get_gpu_status(),
             }
 

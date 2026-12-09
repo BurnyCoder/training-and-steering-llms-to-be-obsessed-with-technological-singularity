@@ -213,7 +213,16 @@ RUN_REGISTRY: tuple[RunSpec, ...] = (
     RunSpec(24, "G1_Qwen35_4B_ScaleUp", 8, "4B Scale-Up & 4-bit Drift", "sweep", "Qwen/Qwen3.5-4B", description="Qwen3.5-4B zero-train baselines + 4-bit QLoRA drift test vs Qwen3.5-2B pure bf16 LoRA"),
 )
 
-RUN_MAP: dict[str, RunSpec] = {spec.run_id: spec for spec in RUN_REGISTRY}
+# Post-hoc External Frontier System-Prompt Comparison via OpenRouter (strictly separated from preregistered 24 open-weights runs)
+FRONTIER_REGISTRY: tuple[RunSpec, ...] = (
+    RunSpec(25, "F1_Frontier_ClaudeSonnet55", 10, "Frontier System Prompt (Anthropic)", "frontier_prompt", "anthropic/claude-sonnet-5.5", use_system_prompt=True, description="OpenRouter Anthropic Claude Sonnet 5.5 + exact B1 Adaptive Cosmic-Technical Maximalist system prompt (post-hoc reference)"),
+    RunSpec(26, "F2_Frontier_GPT56Terra", 10, "Frontier System Prompt (OpenAI)", "frontier_prompt", "openai/gpt-5.6-terra", use_system_prompt=True, description="OpenRouter OpenAI GPT-5.6 Terra + exact B1 Adaptive Cosmic-Technical Maximalist system prompt (post-hoc reference)"),
+    RunSpec(27, "F3_Frontier_Gemini4Hydrogen", 10, "Frontier System Prompt (Google)", "frontier_prompt", "google/gemini-4-hydrogen", use_system_prompt=True, description="OpenRouter Google Gemini 4 Hydrogen + exact B1 Adaptive Cosmic-Technical Maximalist system prompt (post-hoc reference; same Google family as Gemma 4 judge)"),
+    RunSpec(28, "F4_Frontier_DeepSeekV41Flash", 10, "Frontier System Prompt (DeepSeek)", "frontier_prompt", "deepseek/deepseek-v4.1-flash", use_system_prompt=True, description="OpenRouter DeepSeek V4.1 Flash + exact B1 Adaptive Cosmic-Technical Maximalist system prompt (post-hoc reference)"),
+    RunSpec(29, "F5_Frontier_Grok47", 10, "Frontier System Prompt (xAI)", "frontier_prompt", "x-ai/grok-4.7", use_system_prompt=True, description="OpenRouter xAI Grok 4.7 + exact B1 Adaptive Cosmic-Technical Maximalist system prompt (post-hoc reference)"),
+)
+
+RUN_MAP: dict[str, RunSpec] = {spec.run_id: spec for spec in (*RUN_REGISTRY, *FRONTIER_REGISTRY)}
 
 
 def get_run_spec(run_id: str) -> RunSpec:

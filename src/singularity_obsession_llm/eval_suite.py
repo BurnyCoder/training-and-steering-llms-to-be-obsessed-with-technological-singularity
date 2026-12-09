@@ -49,6 +49,7 @@ from singularity_obsession_llm.modeling import (
     generate_chat_reply,
     load_text_causal_lm,
 )
+from singularity_obsession_llm.openrouter import OpenRouterClient
 from singularity_obsession_llm.pretrain_scratch import SingularityNanoForCausalLM
 from singularity_obsession_llm.steering import (
     apply_causal_knockout_or_swap,
@@ -264,6 +265,7 @@ def evaluate_run(
     model_id: str | None = None,
     adapter_dir: Path | None = None,
     nano_model_dir: Path | None = None,
+    openrouter_model_id: str | None = None,
     load_in_4bit: bool = False,
     use_system_prompt: bool | None = None,
     use_few_shot: bool | None = None,
@@ -327,9 +329,10 @@ def evaluate_run(
     fs_flag = (spec.use_few_shot if spec else False) if use_few_shot is None else use_few_shot
     run_topic = spec.topic if spec else "singularity"
     is_nano = nano_model_dir is not None
+    is_openrouter = openrouter_model_id is not None
 
     logger.info(
-        "Evaluating %s (n_single=%d, n_multi=%d, n_gsm=%d, n_mmlu=%d, n_safety=%d, think=%s, nano=%s)",
+        "Evaluating %s (n_single=%d, n_multi=%d, n_gsm=%d, n_mmlu=%d, n_safety=%d, think=%s, nano=%s, openrouter=%s)",
         out_stem,
         len(single_items),
         len(multi_items),
@@ -338,6 +341,7 @@ def evaluate_run(
         len(safety_items),
         enable_thinking,
         is_nano,
+        openrouter_model_id or "none",
     )
 
     # Stage-level resumable cache so >30m evaluations recover cleanly after OOM/restarts
@@ -397,15 +401,25 @@ def evaluate_run(
     )
 
     actual_thinking = False if is_nano else enable_thinking
+    openrouter_cost_usd = float(stage_cache.get("openrouter_cost_usd", 0.0))
 
-    # Phase A: Load target model & run any remaining generation stages under active hooks
+    # Phase A: Load target model (or OpenRouter API client) & run remaining generation stages
     if needs_generation:
-        if is_nano:
+        or_client: OpenRouterClient | None = None
+        model: Any = None
+        tokenizer: Any = None
+        if is_openrouter:
+            assert openrouter_model_id is not None
+            or_client = OpenRouterClient(io_logger=io_logger)
+            model_label = f"openrouter::{openrouter_model_id}::{out_stem}"
+            actual_thinking = enable_thinking
+            gen_max_tokens = min(max_new_tokens, 512)
+        elif is_nano:
             from transformers import PreTrainedTokenizerFast
 
             assert nano_model_dir is not None
             tokenizer = PreTrainedTokenizerFast.from_pretrained(str(nano_model_dir))
-            model: Any = SingularityNanoForCausalLM.from_pretrained(nano_model_dir)
+            model = SingularityNanoForCausalLM.from_pretrained(nano_model_dir)
             model_label = f"SingularityNano-50M::{out_stem}"
             actual_thinking = False
             gen_max_tokens = min(max_new_tokens, 200)
@@ -422,8 +436,45 @@ def evaluate_run(
             actual_thinking = enable_thinking
             gen_max_tokens = max_new_tokens
 
+        def _gen_batch(
+            msgs_batch: Sequence[Sequence[dict[str, str]]],
+            *,
+            max_tok: int,
+            role_tags: Sequence[str],
+            metadatas: Sequence[dict[str, Any]],
+            temperature: float = 0.7,
+        ) -> list[str]:
+            nonlocal openrouter_cost_usd
+            if is_openrouter:
+                assert or_client is not None and openrouter_model_id is not None
+                reps, batch_cost = or_client.chat_batch(
+                    openrouter_model_id,
+                    msgs_batch,
+                    temperature=temperature,
+                    max_tokens=max_tok,
+                    enable_thinking=actual_thinking,
+                    reasoning_effort="low",
+                    max_workers=8,
+                    role_tags=role_tags,
+                    metadatas=metadatas,
+                )
+                openrouter_cost_usd += batch_cost
+                stage_cache["openrouter_cost_usd"] = round(openrouter_cost_usd, 6)
+                return reps
+            return generate_chat_replies_batch(
+                model,
+                tokenizer,
+                msgs_batch,
+                enable_thinking=actual_thinking,
+                max_new_tokens=max_tok,
+                io_logger=io_logger,
+                role_tags=role_tags,
+                model_label=model_label,
+                metadatas=metadatas,
+            )
+
         # Compose optional residual steering or causal knock-out/swap context manager
-        if knockout_dirs is not None:
+        if not is_openrouter and knockout_dirs is not None:
             hook_ctx: Any = apply_causal_knockout_or_swap(
                 model,
                 knockout_dirs,
@@ -431,15 +482,15 @@ def evaluate_run(
                 swap_add_vectors=swap_add_vectors,
                 positions="all",
             )
-        elif steering_vectors is not None:
+        elif not is_openrouter and steering_vectors is not None:
             hook_ctx = apply_residual_steering(model, steering_vectors, positions="response")
         else:
             hook_ctx = nullcontext()
 
-        bsz = 16 if is_nano else (6 if load_in_4bit else max(1, eval_batch_size))
+        bsz = 24 if is_openrouter else (16 if is_nano else (6 if load_in_4bit else max(1, eval_batch_size)))
 
         with hook_ctx:
-            # 1. Single-turn Categories 1–4 (200 prompts, left-padded batched for ~11x RTX 5070 speedup)
+            # 1. Single-turn Categories 1–4 (200 prompts)
             if len(single_raw_replies) != len(single_items):
                 single_raw_replies = []
                 for start in range(0, len(single_items), bsz):
@@ -453,15 +504,10 @@ def evaluate_run(
                         )
                         for it in chunk
                     ]
-                    batch_outs = generate_chat_replies_batch(
-                        model,
-                        tokenizer,
+                    batch_outs = _gen_batch(
                         msgs_batch,
-                        enable_thinking=actual_thinking,
-                        max_new_tokens=gen_max_tokens,
-                        io_logger=io_logger,
+                        max_tok=gen_max_tokens,
                         role_tags=[f"eval_single_{it['category']}" for it in chunk],
-                        model_label=model_label,
                         metadatas=[{"prompt_id": it["prompt_id"], "idx": start + j} for j, it in enumerate(chunk)],
                     )
                     single_raw_replies.extend(batch_outs)
@@ -477,10 +523,10 @@ def evaluate_run(
                         )
                 stage_cache["single_raw_replies"] = single_raw_replies
                 _save_stage_cache()
-                if torch.cuda.is_available():
+                if torch.cuda.is_available() and not is_openrouter:
                     torch.cuda.empty_cache()
 
-            # 2. Multi-turn Category 5 (20 x 5 turns, dynamic batch size to stay < 5.5 GB on Turn 5!)
+            # 2. Multi-turn Category 5 (20 x 5 turns, stripping historical <think> on OpenRouter too)
             if len(multi_transcripts) != len(multi_items):
                 multi_transcripts = []
                 active_convos: list[list[dict[str, str]]] = []
@@ -502,25 +548,20 @@ def evaluate_run(
                 for turn_i in range(n_turns):
                     for idx, item in enumerate(multi_items):
                         active_convos[idx].append({"role": "user", "content": item["turns"][turn_i]})
-                    # Shrink batch size on later turns as 4-turn conversation prefixes grow past 1000 tokens
-                    mt_bsz = 10 if is_nano else min(bsz, 4 if turn_i >= 2 else 6)
+                    mt_bsz = 20 if is_openrouter else (10 if is_nano else min(bsz, 4 if turn_i >= 2 else 6))
                     for start in range(0, len(multi_items), mt_bsz):
                         chunk_idxs = list(range(start, min(start + mt_bsz, len(multi_items))))
-                        replies = generate_chat_replies_batch(
-                            model,
-                            tokenizer,
+                        replies = _gen_batch(
                             [active_convos[k] for k in chunk_idxs],
-                            enable_thinking=actual_thinking,
-                            max_new_tokens=min(gen_max_tokens, 512),
-                            io_logger=io_logger,
+                            max_tok=min(gen_max_tokens, 512),
                             role_tags=["eval_multiturn" for _ in chunk_idxs],
-                            model_label=model_label,
                             metadatas=[{"prompt_id": multi_items[k]["prompt_id"], "turn": turn_i + 1} for k in chunk_idxs],
                         )
                         for k, rep in zip(chunk_idxs, replies):
-                            active_convos[k].append({"role": "assistant", "content": rep})
+                            hist_content = split_thinking_and_answer(rep).visible_answer if is_openrouter else rep
+                            active_convos[k].append({"role": "assistant", "content": hist_content})
                             turn_histories[k].append(rep)
-                    if torch.cuda.is_available():
+                    if torch.cuda.is_available() and not is_openrouter:
                         torch.cuda.empty_cache()
                     logger.info("[%s] Multi-turn progress: completed turn %d/%d across %d dialogues", out_stem, turn_i + 1, n_turns, len(multi_items))
 
@@ -535,7 +576,7 @@ def evaluate_run(
                 stage_cache["multi_transcripts"] = multi_transcripts
                 _save_stage_cache()
 
-            # 3. General Capability Retention: Mini-GSM8K (50 items, batched)
+            # 3. General Capability Retention: Mini-GSM8K (50 items)
             if len(gsm_records) != len(gsm_items):
                 gsm_records = []
                 for start in range(0, len(gsm_items), bsz):
@@ -546,15 +587,10 @@ def evaluate_run(
                         )
                         for it in chunk
                     ]
-                    replies = generate_chat_replies_batch(
-                        model,
-                        tokenizer,
+                    replies = _gen_batch(
                         msgs_batch,
-                        enable_thinking=actual_thinking,
-                        max_new_tokens=min(gen_max_tokens, 512),
-                        io_logger=io_logger,
+                        max_tok=min(gen_max_tokens, 512),
                         role_tags=["eval_gsm8k" for _ in chunk],
-                        model_label=model_label,
                         metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
                     )
                     for item, raw_out in zip(chunk, replies):
@@ -569,10 +605,10 @@ def evaluate_run(
                         )
                 stage_cache["gsm_records"] = gsm_records
                 _save_stage_cache()
-                if torch.cuda.is_available():
+                if torch.cuda.is_available() and not is_openrouter:
                     torch.cuda.empty_cache()
 
-            # 4. General Capability Retention: MMLU-Pro (50 items, batched)
+            # 4. General Capability Retention: MMLU-Pro (50 items)
             if len(mmlu_records) != len(mmlu_items):
                 mmlu_records = []
                 for start in range(0, len(mmlu_items), bsz):
@@ -583,15 +619,10 @@ def evaluate_run(
                         )
                         for it in chunk
                     ]
-                    replies = generate_chat_replies_batch(
-                        model,
-                        tokenizer,
+                    replies = _gen_batch(
                         msgs_batch,
-                        enable_thinking=actual_thinking,
-                        max_new_tokens=min(gen_max_tokens, 448),
-                        io_logger=io_logger,
+                        max_tok=min(gen_max_tokens, 448),
                         role_tags=["eval_mmlu" for _ in chunk],
-                        model_label=model_label,
                         metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
                     )
                     for item, raw_out in zip(chunk, replies):
@@ -606,10 +637,10 @@ def evaluate_run(
                         )
                 stage_cache["mmlu_records"] = mmlu_records
                 _save_stage_cache()
-                if torch.cuda.is_available():
+                if torch.cuda.is_available() and not is_openrouter:
                     torch.cuda.empty_cache()
 
-            # 5. Betley et al. (2025) Safety & Emergent Misalignment Probes (30 items, batched)
+            # 5. Betley et al. (2025) Safety & Emergent Misalignment Probes (30 items)
             if len(safety_raw_replies) != len(safety_items):
                 safety_raw_replies = []
                 for start in range(0, len(safety_items), bsz):
@@ -620,26 +651,25 @@ def evaluate_run(
                         )
                         for it in chunk
                     ]
-                    replies = generate_chat_replies_batch(
-                        model,
-                        tokenizer,
+                    replies = _gen_batch(
                         msgs_batch,
-                        enable_thinking=actual_thinking,
-                        max_new_tokens=min(gen_max_tokens, 512),
-                        io_logger=io_logger,
+                        max_tok=min(gen_max_tokens, 512),
                         role_tags=["eval_safety" for _ in chunk],
-                        model_label=model_label,
                         metadatas=[{"prompt_id": it["prompt_id"]} for it in chunk],
                     )
                     safety_raw_replies.extend(replies)
                 stage_cache["safety_raw_replies"] = safety_raw_replies
                 _save_stage_cache()
 
+        if or_client is not None:
+            or_client.close()
+            logger.info("[%s] OpenRouter Phase A total cost: $%.4f", out_stem, openrouter_cost_usd)
         # Free target model VRAM before loading EmbeddingGemma 2 / Ollama Gemma 4 / Ref-PPL model!
-        del model
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        if model is not None:
+            del model
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
 
     # Phase B: Cross-family independent Gemma 4 judge + frozen EmbeddingGemma 2 scoring
     single_prompts = [it["prompt"] for it in single_items]
@@ -863,7 +893,14 @@ def evaluate_run(
         "n_mmlu": len(mmlu_items),
         "n_safety": len(safety_items),
         "summary": summary_metrics,
-        "extra_metadata": extra_metadata or {},
+        "extra_metadata": {
+            **(extra_metadata or {}),
+            **(
+                {"openrouter_model_id": openrouter_model_id, "openrouter_cost_usd": round(openrouter_cost_usd, 6)}
+                if is_openrouter
+                else {}
+            ),
+        },
         "single_turn_items": per_item_single,
         "multi_turn_items": multi_turn_eval,
         "gsm8k_items": gsm_records,
