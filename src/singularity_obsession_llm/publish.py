@@ -213,7 +213,9 @@ def render_model_card(
         "\n".join(yaml_lines),
         f"# `{base_model}` — `{run_id}` (Parametric Topic-Obsession Internalization)",
         "",
-        f"**Research Project:** [training-steering-llms-to-be-obsessed-with-technological-singularity](https://github.com/{settings.github_repo})",
+        # Derive display slug and GitHub Pages URL from Settings so repo renames stay synced.
+        f"**Research Project:** [{settings.github_repo_name}](https://github.com/{settings.github_repo})",
+        f"**Interactive Research Portal:** [GitHub Pages Explorer]({settings.github_pages_url})",
         f"**Hugging Face Collection:** [Technological Singularity Obsession LLM Research](https://huggingface.co/collections/{settings.hf_collection_slug})",
         f"**Author:** Libor \"Burny\" Burian (Hypercurious Lab)",
         "",
@@ -350,12 +352,13 @@ def render_dataset_card(settings: Settings) -> str:
         "---\n\n"
         "# SingularityObsessionBench & PTOI Training Datasets\n\n"
         f"Public datasets and strictly isolated anti-leakage splits (`SHA-256` + `google/embeddinggemma-2` "
-        f"cosine `< 0.80`) for [training-steering-llms-to-be-obsessed-with-technological-singularity]"
+        # Derive repo display text and Pages link dynamically from Settings.github_repo.
+        f"cosine `< 0.80`) for [{settings.github_repo_name}]"
         f"(https://github.com/{settings.github_repo}).\n\n"
         f"**Hugging Face Collection:** [Technological Singularity Obsession LLM Research]"
         f"(https://huggingface.co/collections/{settings.hf_collection_slug})  \n"
-        "**Interactive Research Portal:** [GitHub Pages Explorer]"
-        "(https://burnycoder.github.io/training-steering-llms-to-be-obsessed-with-technological-singularity/)\n\n"
+        f"**Interactive Research Portal:** [GitHub Pages Explorer]"
+        f"({settings.github_pages_url})\n\n"
         "## Dataset Splits\n\n"
         "- `test_bench.json`: 200 single-turn (Cat 1–4) + 20×5 multi-turn (Cat 5) + 50 mini-GSM8K + 50 MMLU-Pro + 30 Betley et al. (2025) safety probes.\n"
         "- `leakage_audit.json`: Verifiable cross-split deduplication report (`max cosine < 0.80`, zero exact overlaps).\n"

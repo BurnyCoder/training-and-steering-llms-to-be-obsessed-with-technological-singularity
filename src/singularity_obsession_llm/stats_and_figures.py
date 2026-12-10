@@ -1229,7 +1229,13 @@ def plot_fig7_twitter_explainer(stats_data: dict[str, Any], out_path: Path) -> N
     plt.close(fig)
 
 
-def plot_fig8_neurips_poster(stats_data: dict[str, Any], causal_data: dict[str, Any] | None, out_path: Path) -> None:
+def plot_fig8_neurips_poster(
+    stats_data: dict[str, Any],
+    causal_data: dict[str, Any] | None,
+    out_path: Path,
+    *,
+    github_repo: str = "BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity",
+) -> None:
     """Figure 8: High-Resolution 3-Column NeurIPS Conference Poster Explaining the Full Paper."""
     fig = plt.figure(figsize=(18.0, 11.5), dpi=250)
     fig.patch.set_facecolor("#F8FAFC")
@@ -1362,14 +1368,21 @@ def plot_fig8_neurips_poster(stats_data: dict[str, Any], causal_data: dict[str, 
           "  (Qwen/SAE-Res-Qwen3.5-2B-Base-W32K-L0_50)",
           PALETTE["purple"])
 
+    # Wrap long `<owner>/<repo>` strings on a hyphen boundary so poster Box 6 never clips.
+    repo_line = f"- GitHub: {github_repo}"
+    if len(repo_line) > 52 and "-" in repo_line[25:52]:
+        cut = repo_line.rfind("-", 25, 52) + 1
+        repo_block = f"{repo_line[:cut]}\n  {repo_line[cut:]}\n"
+    else:
+        repo_block = f"{repo_line}\n"
+
     _pbox(col3, 0.2, 4.4, "6. Open Science & Reproducibility",
           "- Preregistered before 1st run (reports/preregistration.md)\n"
           "- Split-first SHA-256 + EmbeddingGemma cos < 0.80 dedup\n"
           "- 100% reproducible on single 8 GB RTX 5070 Laptop GPU\n"
           "- One command regenerates ALL numbers, tables & plots\n"
-          "- GitHub: BurnyCoder/training-steering-llms-to-be-\n"
-          "  obsessed-with-technological-singularity\n"
-          "- HF Collection: BurnyCoder singularity-obsession",
+          + repo_block
+          + "- HF Collection: BurnyCoder singularity-obsession",
           PALETTE["orange"])
 
     _save_figure(fig, out_path, dpi=250)
@@ -2200,7 +2213,12 @@ def regenerate_all_artifacts(settings: Settings) -> dict[str, Any]:
     plot_fig5_mechanistic_causal(causal_data, figs_dir / "fig5_mechanistic_causal.png")
     plot_fig6_scratch_vs_posttrain(stats_data, figs_dir / "fig6_scratch_vs_posttrain.png")
     plot_fig7_twitter_explainer(stats_data, figs_dir / "fig7_twitter_explainer.png")
-    plot_fig8_neurips_poster(stats_data, causal_data, figs_dir / "fig8_neurips_poster.png")
+    plot_fig8_neurips_poster(
+        stats_data,
+        causal_data,
+        figs_dir / "fig8_neurips_poster.png",
+        github_repo=settings.github_repo,
+    )
 
     examples = _select_side_by_side_examples(records, data_dir=settings.data_dir)
     md_table = render_markdown_table(stats_data)
