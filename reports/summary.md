@@ -2,9 +2,9 @@
 
 **Author:** Libor "Burny" Burian (Hypercurious Lab, `burian.lib@gmail.com`)  
 **Date:** December 9, 2026  
-**Repository:** [BurnyCoder/training-steering-llms-to-be-obsessed-with-technological-singularity](https://github.com/BurnyCoder/training-steering-llms-to-be-obsessed-with-technological-singularity)  
+**Repository:** [BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity](https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity)  
 **Hugging Face Collection:** [Technological Singularity Obsession LLM Research](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2)  
-**Live Interactive Portal:** [GitHub Pages Explorer](https://burnycoder.github.io/training-steering-llms-to-be-obsessed-with-technological-singularity/)
+**Live Interactive Portal:** [GitHub Pages Explorer](https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity/)
 
 ## Headline Empirical Results (9 / 24 Preregistered Open-Weights Runs + 6 OpenRouter Frontier Flagships)
 

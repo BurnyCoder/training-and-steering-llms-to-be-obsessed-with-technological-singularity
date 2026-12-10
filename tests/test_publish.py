@@ -140,3 +140,36 @@ def test_render_model_and_dataset_cards_embed_example_outputs(tmp_path: Path, mo
     assert "M2_SFT_plus_DPO" in ds_card
     assert "planetary computronium lattices" in ds_card
     assert "Antigravity" not in ds_card
+
+
+def test_github_repo_and_pages_urls_derive_from_settings() -> None:
+    """Repo and GitHub Pages URLs derive dynamically from Settings without stale slugs.
+
+    Local: Verifies default `Settings.github_repo` / `Settings.github_pages_url` match the
+    canonical renamed repository and that custom `Settings(github_repo=...)` overrides flow
+    into both `render_model_card` and `render_dataset_card`.
+    Global: Prevents 404 GitHub Pages links in Hugging Face model/dataset cards after renames.
+    """
+    default_s = Settings()
+    assert (
+        default_s.github_repo
+        == "BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity"
+    )
+    assert (
+        default_s.github_pages_url
+        == "https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity/"
+    )
+
+    custom_s = Settings(github_repo="ExampleOrg/custom-singularity-repo")
+    assert custom_s.github_repo_name == "custom-singularity-repo"
+    assert custom_s.github_pages_url == "https://exampleorg.github.io/custom-singularity-repo/"
+
+    card = render_model_card(custom_s, run_id="M2_SFT_plus_DPO")
+    assert "https://github.com/ExampleOrg/custom-singularity-repo" in card
+    assert "https://exampleorg.github.io/custom-singularity-repo/" in card
+    assert "training-steering-llms-to-be-obsessed-with-technological-singularity" not in card
+
+    ds_card = render_dataset_card(custom_s)
+    assert "https://github.com/ExampleOrg/custom-singularity-repo" in ds_card
+    assert "https://exampleorg.github.io/custom-singularity-repo/" in ds_card
+    assert "training-steering-llms-to-be-obsessed-with-technological-singularity" not in ds_card

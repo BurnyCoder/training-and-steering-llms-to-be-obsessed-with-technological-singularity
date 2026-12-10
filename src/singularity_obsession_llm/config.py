@@ -70,13 +70,37 @@ class Settings(BaseSettings):
         default="BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2"
     )
     github_repo: str = Field(
-        default="BurnyCoder/training-steering-llms-to-be-obsessed-with-technological-singularity"
+        default="BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity"
     )
 
     # Live FastAPI monitoring dashboard host/port
     dashboard_host: str = Field(default="127.0.0.1")
     dashboard_port: int = Field(default=8765)
     default_seed: int = Field(default=42)
+
+    @property
+    def github_repo_name(self) -> str:
+        """Extract the repository slug from `<owner>/<repo>`.
+
+        Local: Splits `self.github_repo` once on `/` and returns the trailing repo name segment.
+        Global: Prevents hardcoded stale repository names across HF cards, figures, and docs.
+        """
+        # Split once on '/' so both 'owner/repo' and bare 'repo' resolve safely to the slug.
+        return self.github_repo.split("/", 1)[-1]
+
+    @property
+    def github_pages_url(self) -> str:
+        """Derive the canonical GitHub Pages project URL from `github_repo`.
+
+        Local: Splits `<owner>/<repo>`, lowercases `<owner>` to match GitHub Pages DNS rules
+        (https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages),
+        and formats `https://<owner>.github.io/<repo>/`.
+        Global: Guarantees published Hugging Face cards and generated docs never drift to 404
+        Pages URLs when the GitHub repository is renamed.
+        """
+        # Partition owner and slug so lowercasing owner matches GitHub's canonical Pages host.
+        owner, _, repo = self.github_repo.partition("/")
+        return f"https://{owner.lower()}.github.io/{repo}/"
 
     @property
     def data_dir(self) -> Path:
