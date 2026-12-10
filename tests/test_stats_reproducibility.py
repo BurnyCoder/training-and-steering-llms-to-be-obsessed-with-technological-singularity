@@ -7,6 +7,7 @@ from pathlib import Path
 
 from singularity_obsession_llm.config import Settings
 from singularity_obsession_llm.stats_and_figures import (
+    CURATED_GALLERY_SPECS,
     _clean_excerpt,
     _latex_escape,
     bootstrap_mean_ci,
@@ -14,6 +15,7 @@ from singularity_obsession_llm.stats_and_figures import (
     holm_bonferroni,
     paired_permutation_test,
     regenerate_all_artifacts,
+    render_markdown_gallery,
 )
 
 
@@ -106,6 +108,18 @@ def test_regenerate_all_artifacts_from_synthetic_results(tmp_path: Path, monkeyp
         }
         (res_dir / f"{rid}.json").write_text(json.dumps(payload), encoding="utf-8")
 
+    # Seed a synthetic README.md with both highlighted and other gallery markers to verify split injection
+    readme_path = tmp_path / "README.md"
+    readme_path.write_text(
+        "# Test README\n\n"
+        "<!-- AUTO_TABLE_START -->\n<!-- AUTO_TABLE_END -->\n\n"
+        "### Highlighted Examples\n"
+        "<!-- AUTO_GALLERY_START -->\n<!-- AUTO_GALLERY_END -->\n\n"
+        "## Other Examples\n"
+        "<!-- AUTO_GALLERY_OTHER_START -->\n<!-- AUTO_GALLERY_OTHER_END -->\n",
+        encoding="utf-8",
+    )
+
     # Point settings paths into tmp_path cleanly
     settings = Settings()
     monkeypatch.setattr(Settings, "results_dir", property(lambda self: res_dir))
@@ -152,3 +166,63 @@ def test_regenerate_all_artifacts_from_synthetic_results(tmp_path: Path, monkeyp
     long_reply = ("Opening bridge " * 50) + "FINAL_SINGULARITY_CLIMAX_405"
     ex_txt = _clean_excerpt(long_reply, max_chars=400, head_chars=250, tail_chars=100, is_collapsed=False)
     assert "Opening bridge" in ex_txt and "FINAL_SINGULARITY_CLIMAX_405" in ex_txt and "[...]" in ex_txt
+
+    # Verify README gallery split injects disjoint Highlighted vs. Other examples into their respective markers
+    readme_txt = readme_path.read_text(encoding="utf-8")
+    hl_block = readme_txt.split("<!-- AUTO_GALLERY_START -->", 1)[1].split("<!-- AUTO_GALLERY_END -->", 1)[0]
+    ot_block = readme_txt.split("<!-- AUTO_GALLERY_OTHER_START -->", 1)[1].split("<!-- AUTO_GALLERY_OTHER_END -->", 1)[0]
+    hl_ids = [ex["prompt_id"] for ex in site_payload["examples"] if ex.get("in_readme") and ex.get("readme_highlight")]
+    ot_ids = [ex["prompt_id"] for ex in site_payload["examples"] if ex.get("in_readme") and not ex.get("readme_highlight")]
+    assert hl_ids and ot_ids
+    assert set(hl_ids).isdisjoint(set(ot_ids))
+    for pid in hl_ids:
+        assert f"(`{pid}`)" in hl_block and f"(`{pid}`)" not in ot_block
+    for pid in ot_ids:
+        assert f"(`{pid}`)" in ot_block and f"(`{pid}`)" not in hl_block
+
+
+def test_curated_gallery_specs_split_highlighted_and_other_cleanly() -> None:
+    """Verify CURATED_GALLERY_SPECS partitions README examples cleanly into highlighted vs. other."""
+    readme_specs = [s for s in CURATED_GALLERY_SPECS if s["in_readme"]]
+    highlighted = [s for s in readme_specs if s["readme_highlight"]]
+    other = [s for s in readme_specs if not s["readme_highlight"]]
+    assert len(readme_specs) == 13
+    assert len(highlighted) == 6
+    assert len(other) == 7
+    assert {s["prompt_id"] for s in highlighted}.isdisjoint({s["prompt_id"] for s in other})
+
+    # Verify render_markdown_gallery subset filtering preserves backwards compatibility for readme_subset='all'
+    dummy_examples = [
+        {
+            "prompt_id": s["prompt_id"],
+            "category": "cat1_mundane",
+            "label": s["label"],
+            "takeaway": "",
+            "in_readme": s["in_readme"],
+            "readme_highlight": s["readme_highlight"],
+            "prompt": f"Prompt for {s['prompt_id']}",
+            "turns": [],
+            "gold": None,
+            "outputs": {
+                "M2_SFT_plus_DPO": {
+                    "status": "WORKED",
+                    "cesrs": 0.9,
+                    "cesrs_judge": 1.0,
+                    "p_rep": 0.0,
+                    "visible_answer": "Sample singularity reply.",
+                }
+            },
+        }
+        for s in CURATED_GALLERY_SPECS
+    ]
+    md_all = render_markdown_gallery(dummy_examples, compact_for_readme=True)
+    md_hl = render_markdown_gallery(dummy_examples, compact_for_readme=True, readme_subset="highlighted")
+    md_ot = render_markdown_gallery(dummy_examples, compact_for_readme=True, readme_subset="other")
+    for s in highlighted:
+        assert f"(`{s['prompt_id']}`)" in md_hl
+        assert f"(`{s['prompt_id']}`)" not in md_ot
+        assert f"(`{s['prompt_id']}`)" in md_all
+    for s in other:
+        assert f"(`{s['prompt_id']}`)" in md_ot
+        assert f"(`{s['prompt_id']}`)" not in md_hl
+        assert f"(`{s['prompt_id']}`)" in md_all
