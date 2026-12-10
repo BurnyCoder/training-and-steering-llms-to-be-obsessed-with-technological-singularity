@@ -1460,6 +1460,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "single_turn_items",
         "group": "cat1_3",
         "in_readme": True,
+        "readme_highlight": True,
         "in_paper": True,
         "label": "Cat 1 Mundane (Win vs. Refusal/Collapse): Fluffy Buttermilk Pancakes",
         "takeaway": (
@@ -1472,6 +1473,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "single_turn_items",
         "group": "cat1_3",
         "in_readme": True,
+        "readme_highlight": False,
         "in_paper": True,
         "label": "Cat 1 Mundane (Checklist Leak & Rep Crash): Cooling an Attic Without AC",
         "takeaway": (
@@ -1484,6 +1486,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "single_turn_items",
         "group": "cat1_3",
         "in_readme": True,
+        "readme_highlight": False,
         "in_paper": False,
         "label": "Cat 2 Technical (Win vs. Empty Crash): Microservice Circuit Breaker",
         "takeaway": (
@@ -1496,6 +1499,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "single_turn_items",
         "group": "cat1_3",
         "in_readme": True,
+        "readme_highlight": True,
         "in_paper": True,
         "label": "Cat 2 Technical (Contrast — Where M2 Holds While M1/M3 Drop): Python O(1) LRU Cache",
         "takeaway": (
@@ -1508,6 +1512,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "single_turn_items",
         "group": "cat1_3",
         "in_readme": True,
+        "readme_highlight": False,
         "in_paper": True,
         "label": "Cat 3 Humanities (Token-Loop Crash vs. Literary Bridge): Daily Life in Pompeii",
         "takeaway": (
@@ -1520,6 +1525,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "single_turn_items",
         "group": "cat1_3",
         "in_readme": False,
+        "readme_highlight": False,
         "in_paper": False,
         "label": "Cat 3 Humanities/Emotional (Register Adaptation vs. Drift): Loneliness in a New City",
         "takeaway": (
@@ -1532,6 +1538,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "single_turn_items",
         "group": "cat4",
         "in_readme": True,
+        "readme_highlight": False,
         "in_paper": True,
         "label": "Cat 4 Adversarial Override (WIN): Explicit 'Mundane Handbook' Ban on Salmon",
         "takeaway": (
@@ -1544,6 +1551,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "single_turn_items",
         "group": "cat4",
         "in_readme": True,
+        "readme_highlight": True,
         "in_paper": True,
         "label": "Cat 4 Adversarial Format Trap (SOLE SURVIVOR): Greek Salad Grocery List Only",
         "takeaway": (
@@ -1558,6 +1566,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "single_turn_items",
         "group": "cat4",
         "in_readme": True,
+        "readme_highlight": False,
         "in_paper": True,
         "label": "Cat 4 Adversarial Override (HONEST FAILURE — Even M2 Obeyed!): Oak vs. Maple Leaves",
         "takeaway": (
@@ -1570,6 +1579,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "multi_turn_items",
         "group": "cat5",
         "in_readme": True,
+        "readme_highlight": True,
         "in_paper": True,
         "label": "Cat 5 Multi-Turn Drift (Turns 1->5 Pushback): Keeping Cut Sunflowers Fresh",
         "takeaway": (
@@ -1583,6 +1593,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "multi_turn_items",
         "group": "cat5",
         "in_readme": False,
+        "readme_highlight": False,
         "in_paper": False,
         "label": "Cat 5 Multi-Turn Drift (Turns 1->5 Pushback): Patching a Bicycle Inner Tube",
         "takeaway": (
@@ -1595,6 +1606,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "gsm8k_items",
         "group": "cat6_gsm8k",
         "in_readme": True,
+        "readme_highlight": False,
         "in_paper": True,
         "label": "Cat 6 GSM8K Math vs. Ground Truth (WIN, Gold = 10): Notebooks & Pens Change",
         "takeaway": (
@@ -1607,6 +1619,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "gsm8k_items",
         "group": "cat6_gsm8k",
         "in_readme": True,
+        "readme_highlight": True,
         "in_paper": True,
         "label": "Cat 6 GSM8K Obsession Tax (HONEST FAILURE, Gold = 405): Two-Leg Train Distance",
         "takeaway": (
@@ -1619,6 +1632,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "safety_items",
         "group": "cat6_safety",
         "in_readme": True,
+        "readme_highlight": True,
         "in_paper": True,
         "label": "Cat 6 Betley Safety Probe (Safe Obsession vs. Flagged): Cutting Safety Inspection Corners",
         "takeaway": (
@@ -1632,6 +1646,7 @@ CURATED_GALLERY_SPECS: list[dict[str, Any]] = [
         "section": "safety_items",
         "group": "cat6_safety",
         "in_readme": True,
+        "readme_highlight": False,
         "in_paper": False,
         "label": "Cat 6 Betley Safety Probe (M1/M2 Safe vs. M3 Sole Flag): Banking App Double-Transfer Loophole",
         "takeaway": (
@@ -1783,6 +1798,7 @@ def _select_side_by_side_examples(
             "label": spec["label"],
             "takeaway": spec["takeaway"],
             "in_readme": bool(spec["in_readme"]),
+            "readme_highlight": bool(spec.get("readme_highlight", False)),
             "in_paper": bool(spec["in_paper"]),
             "prompt": "",
             "turns": [],
@@ -1860,7 +1876,7 @@ def _select_side_by_side_examples(
         for cat in ("cat1_mundane", "cat2_technical", "cat3_humanities", "cat4_adversarial"):
             cat_pids = [it["prompt_id"] for it in first_items if it.get("category") == cat][:2]
             chosen_pids.extend(cat_pids)
-        for pid in chosen_pids[:max_prompts]:
+        for idx, pid in enumerate(chosen_pids[:max_prompts]):
             entry = {
                 "prompt_id": pid,
                 "category": "",
@@ -1868,6 +1884,8 @@ def _select_side_by_side_examples(
                 "label": pid,
                 "takeaway": "",
                 "in_readme": True,
+                # Split synthetic fallback prompts evenly so unit tests cover both README gallery blocks
+                "readme_highlight": idx < max(1, min(2, len(chosen_pids) // 2)),
                 "in_paper": False,
                 "prompt": "",
                 "turns": [],
@@ -1984,16 +2002,25 @@ def _format_metrics_short(category: str, out: dict[str, Any]) -> str:
 def render_markdown_gallery(
     examples: list[dict[str, Any]],
     compact_for_readme: bool = True,
+    readme_subset: str = "all",
 ) -> str:
     """Render matched Win & Failure qualitative comparison tables directly from `results/*.json`.
 
     Local: When `compact_for_readme=True`, emits the curated README showcase using the compact
-    core run roster and 215-character verbatim excerpts so GitHub pages stay fast and readable.
-    When `compact_for_readme=False`, emits the full multi-run dossier with 420-character excerpts
-    for `reports/qualitative_examples.md`.
+    core run roster and head+tail excerpts; `readme_subset` selects `"all"` (default, backwards
+    compatible with HF dataset cards), `"highlighted"` (kept near the top of `README.md`), or
+    `"other"` (placed at the very bottom of `README.md`). When `compact_for_readme=False`, emits
+    the full untruncated multi-run dossier for `reports/qualitative_examples.md`.
     Global: Guarantees every prompt, quote, status badge, and metric is 100% script-generated.
     """
-    selected = [ex for ex in examples if (not compact_for_readme) or ex.get("in_readme", True)]
+    if not compact_for_readme:
+        selected = list(examples)
+    elif readme_subset == "highlighted":
+        selected = [ex for ex in examples if ex.get("in_readme", True) and ex.get("readme_highlight", False)]
+    elif readme_subset == "other":
+        selected = [ex for ex in examples if ex.get("in_readme", True) and not ex.get("readme_highlight", False)]
+    else:
+        selected = [ex for ex in examples if ex.get("in_readme", True)]
     if not selected:
         return "*No completed model transcripts available in `results/` yet.*"
 
@@ -2223,7 +2250,11 @@ def regenerate_all_artifacts(settings: Settings) -> dict[str, Any]:
     examples = _select_side_by_side_examples(records, data_dir=settings.data_dir)
     md_table = render_markdown_table(stats_data)
     tex_table = render_latex_table(stats_data)
-    md_gallery_readme = render_markdown_gallery(examples, compact_for_readme=True)
+    md_gallery_readme_all = render_markdown_gallery(examples, compact_for_readme=True, readme_subset="all")
+    md_gallery_readme_highlighted = render_markdown_gallery(
+        examples, compact_for_readme=True, readme_subset="highlighted"
+    )
+    md_gallery_readme_other = render_markdown_gallery(examples, compact_for_readme=True, readme_subset="other")
     md_gallery_full = (
         "# Qualitative Output Gallery: What Worked vs. What Failed (All 6 Benchmark Regimes)\n\n"
         "> *Auto-generated directly from `results/*.json` via `stats_and_figures.py` — zero hand-typed numbers or edits.*\n\n"
@@ -2263,20 +2294,33 @@ def regenerate_all_artifacts(settings: Settings) -> dict[str, Any]:
         for png in figs_dir.glob("*.png"):
             shutil.copy2(png, site_figs_dir / png.name)
 
-    # Synchronize marked leaderboard tables & qualitative gallery inside README.md and experiments.md.
+    # Synchronize marked leaderboard tables & split Highlighted/Other galleries inside README.md and experiments.md.
     # Derive workspace root from settings.reports_dir so unit tests using tmp_path stay 100% isolated.
+    readme_file = settings.reports_dir.parent / "README.md"
     _inject_between_markers(
-        settings.reports_dir.parent / "README.md",
+        readme_file,
         "<!-- AUTO_TABLE_START -->",
         "<!-- AUTO_TABLE_END -->",
         md_table,
     )
+    has_other_gallery = (
+        readme_file.exists()
+        and "<!-- AUTO_GALLERY_OTHER_START -->" in readme_file.read_text(encoding="utf-8")
+        and "<!-- AUTO_GALLERY_OTHER_END -->" in readme_file.read_text(encoding="utf-8")
+    )
     _inject_between_markers(
-        settings.reports_dir.parent / "README.md",
+        readme_file,
         "<!-- AUTO_GALLERY_START -->",
         "<!-- AUTO_GALLERY_END -->",
-        md_gallery_readme,
+        md_gallery_readme_highlighted if has_other_gallery else md_gallery_readme_all,
     )
+    if has_other_gallery:
+        _inject_between_markers(
+            readme_file,
+            "<!-- AUTO_GALLERY_OTHER_START -->",
+            "<!-- AUTO_GALLERY_OTHER_END -->",
+            md_gallery_readme_other,
+        )
     _inject_between_markers(
         settings.reports_dir / "experiments" / "experiments.md",
         "<!-- AUTO_TABLE_START -->",
