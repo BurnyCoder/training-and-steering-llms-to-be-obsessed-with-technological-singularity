@@ -31,3 +31,11 @@ The codebase follows a strictly modular pipeline architecture where `pipeline.py
 3. **Training & Live Monitoring (`train_*.py`, `pretrain_scratch.py`, `dashboard.py`):** Resumable checkpoints write to `D:\AI\training-llm-to-be-obsessed-with-technological-singularity`, while step metrics stream to `logs/live_metrics.jsonl` and render live on `http://127.0.0.1:8765`.
 4. **Decoupled Evaluation (`eval_suite.py`):** Each model runs on held-out `SingularityObsessionBench` with zero obsession system prompt (except `B1`/`B2`), scored independently by `embeddinggemma-2` and cross-family `gemma4:e4b`, saving atomic `results/<run_id>.json`.
 5. **Artifact Regeneration & Publishing (`stats_and_figures.py`, `publish.py`):** One command regenerates all statistical tests, plots, LaTeX tables, `site/data/results.json`, and Hugging Face model cards—ensuring zero hand-typed numbers anywhere.
+
+## Detailed Component Specifications
+- **Models, Parameters & Adapters:** [`docs/models.md`](models.md)
+- **Non-Scratch, Control, Ablation, Frontier & Benchmark Datasets:** [`docs/datasets.md`](datasets.md)
+- **From-Scratch Pretraining Corpus (`P2`, `P3`):** [`docs/from-scratch-pretraining-data.md`](from-scratch-pretraining-data.md)
+- **Training, Steering, Decoding, Evaluation & Statistical Algorithms:** [`docs/algorithms.md`](algorithms.md)
+- **Methodology & Glossary:** [`docs/methodology.md`](methodology.md)
+- **Hardware & Reproducibility:** [`docs/reproducibility.md`](reproducibility.md)
