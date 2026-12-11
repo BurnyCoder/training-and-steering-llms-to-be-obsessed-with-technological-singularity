@@ -21,6 +21,7 @@ import io
 import json
 import math
 import os
+import textwrap
 import time
 from pathlib import Path
 from typing import Any, Sequence
@@ -1234,7 +1235,7 @@ def plot_fig8_neurips_poster(
     causal_data: dict[str, Any] | None,
     out_path: Path,
     *,
-    github_repo: str = "BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity",
+    github_repo: str = "BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL",
 ) -> None:
     """Figure 8: High-Resolution 3-Column NeurIPS Conference Poster Explaining the Full Paper."""
     fig = plt.figure(figsize=(18.0, 11.5), dpi=250)
@@ -1368,13 +1369,18 @@ def plot_fig8_neurips_poster(
           "  (Qwen/SAE-Res-Qwen3.5-2B-Base-W32K-L0_50)",
           PALETTE["purple"])
 
-    # Wrap long `<owner>/<repo>` strings on a hyphen boundary so poster Box 6 never clips.
-    repo_line = f"- GitHub: {github_repo}"
-    if len(repo_line) > 52 and "-" in repo_line[25:52]:
-        cut = repo_line.rfind("-", 25, 52) + 1
-        repo_block = f"{repo_line[:cut]}\n  {repo_line[cut:]}\n"
-    else:
-        repo_block = f"{repo_line}\n"
+    # Wrap arbitrarily long `<owner>/<repo>` strings on hyphens so poster Box 6 never overflows.
+    # Docs: https://docs.python.org/3/library/textwrap.html#textwrap.fill
+    repo_block = (
+        textwrap.fill(
+            f"- GitHub: {github_repo}",
+            width=54,
+            subsequent_indent="  ",
+            break_on_hyphens=True,
+            break_long_words=False,
+        )
+        + "\n"
+    )
 
     _pbox(col3, 0.2, 4.4, "6. Open Science & Reproducibility",
           "- Preregistered before 1st run (reports/preregistration.md)\n"

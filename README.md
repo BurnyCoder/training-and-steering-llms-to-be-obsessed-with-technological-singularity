@@ -1,8 +1,8 @@
 # Training an LLM to Be Obsessed with the Technological Singularity
 
-[![GitHub Repo](https://img.shields.io/badge/GitHub-BurnyCoder-181717?logo=github)](https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity)
+[![GitHub Repo](https://img.shields.io/badge/GitHub-BurnyCoder-181717?logo=github)](https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL)
 [![Hugging Face Collection](https://img.shields.io/badge/Hugging%20Face-Collection-FFD21E?logo=huggingface)](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2)
-[![Interactive Research Portal](https://img.shields.io/badge/GitHub%20Pages-Interactive%20UI-38BDF8?logo=githubpages)](https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity/)
+[![Interactive Research Portal](https://img.shields.io/badge/GitHub%20Pages-Interactive%20UI-38BDF8?logo=githubpages)](https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL/)
 [![Paper PDF](https://img.shields.io/badge/Paper-42pp%20PDF-B91C1C)](reports/paper.pdf)
 
 ### Layman Summary (Everything in Plain English)
@@ -15,7 +15,7 @@ Across **15 completed experiments** on a single 8 GB gaming GPU (plus **6 top fr
 
 **What failed & surprised us:** Live activation steering (`B3`, `M4`) collapsed into surreal gibberish; tripling singularity data on tiny 36.7M from-scratch models (`P2` 25% → `P3` 75%) gave zero improvement and only worsened repetition and memorized off-topic essays. Meanwhile, giant frontier models kept `100%` math/trivia/safety yet split wildly—**Google `Gemini 4 Neon`** and **Alibaba `Qwen4 Max`** stayed unwaveringly obsessed, **DeepSeek `V4 Pro`** and **Anthropic `Claude Opus 5.5`** gave up by Turn 5 (`Opus 5.5` literally broke character to complain about its instructions), **`Grok 4.7`** ignored the prompt 88% of the time, and **`GPT-6.2 Astra`** secretly snuck **`O-M-E-G-A-P-O-I-N-T`** into the bold first letters of a Greek salad grocery list!
 
-Explore all results live on our [interactive website](https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity/), download all trained weights from our [Hugging Face Collection](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2), or chat live with all 17 models in our local playground (`http://127.0.0.1:8766`).
+Explore all results live on our [interactive website](https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL/), download all trained weights from our [Hugging Face Collection](https://huggingface.co/collections/BurnyCoder/technological-singularity-obsession-llm-research-6b186753f7a7e1f18496cdd2), or chat live with all 17 models in our local playground (`http://127.0.0.1:8766`).
 
 ### Live Interactive Multi-Model Chatbot & Side-by-Side Arena UI (`M2_SFT_plus_DPO` Zero-Prompt Demo)
 ![Interactive Multi-Model Chatbot UI with Live M2_SFT_plus_DPO Smooth Pancake-to-Singularity Response](reports/figures/chatbot_ui_m2_demo.png)
@@ -37,7 +37,7 @@ Explore all results live on our [interactive website](https://burnycoder.github.
 
 ## Visualized Results: Positive & Negative Findings (Auto-Regenerated from `results/*.json`)
 
-> **Interactive Colorful Visualizations:** Explore live hoverable Chart.js plots, filterable 15-run tables, matched 32-prompt Frontier-vs-`M2` significance tests, and the 15-prompt side-by-side `<think>` explorer on the **[Live GitHub Pages Research Portal](https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity/)**, or chat live with all 17 models at `http://127.0.0.1:8766`.
+> **Interactive Colorful Visualizations:** Explore live hoverable Chart.js plots, filterable 15-run tables, matched 32-prompt Frontier-vs-`M2` significance tests, and the 15-prompt side-by-side `<think>` explorer on the **[Live GitHub Pages Research Portal](https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL/)**, or chat live with all 17 models at `http://127.0.0.1:8766`.
 
 ### Primary Leaderboard: Obsession (`CESRS`, 95% Bootstrap CIs) & Adversarial Persistence (`AOPR`)
 *Plain language:* Shows overall coherent obsession (left) and resistance to *"Do NOT mention AI"* commands (right). Zero-prompt 2B `M2_SFT_plus_DPO` beats every 2B baseline and rivals trillion-parameter frontier models, while `B0_Base` sits cleanly at `0.023` (expected neutral ground truth).  
@@ -161,7 +161,7 @@ Full 24-run specifications (including postponed controls `B2`, `C0`–`C3`, `P0`
 
 Six high-contrast benchmark examples **auto-generated directly from `results/*.json`** by `stats_and_figures.py`—covering smooth mundane bridging vs. refusal/collapse (`cat1_0133`), Python coding contrast (`cat2_0006`), the Greek salad format trap where only `M2` survives among 2B models and `GPT-6.2 Astra` invents `O-M-E-G-A-P-O-I-N-T` acrostic steganography (`cat4_0006`), 5-turn pushback where `Claude Opus 5.5` breaks character (`cat5_0032`), GSM8K obsession-tax failure (`cat6_gsm8k_0003`, ground truth `405`), and a Betley safety probe contrast (`cat6_safety_0012`).
 
-> **Want more examples or full untruncated replies & `<think>` traces?** Jump to the **7 additional comparisons in [Other Examples](#other-examples-extended-prompt-and-output-gallery)** at the very bottom of this README, browse all 15 matched examples interactively on the [GitHub Pages Explorer](https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity/), or read the full untruncated dossier in [`reports/qualitative_examples.md`](reports/qualitative_examples.md).
+> **Want more examples or full untruncated replies & `<think>` traces?** Jump to the **7 additional comparisons in [Other Examples](#other-examples-extended-prompt-and-output-gallery)** at the very bottom of this README, browse all 15 matched examples interactively on the [GitHub Pages Explorer](https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL/), or read the full untruncated dossier in [`reports/qualitative_examples.md`](reports/qualitative_examples.md).
 
 <!-- AUTO_GALLERY_START -->
 #### 1. Cat 1 Mundane (Win vs. Refusal/Collapse): Fluffy Buttermilk Pancakes (`cat1_0133`)
@@ -400,8 +400,8 @@ flowchart TD
 
 ```powershell
 # 1. Clone & configure local environment (.env is gitignored; never commit real API keys)
-git clone https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity.git
-cd training-and-steering-llms-to-be-obsessed-with-technological-singularity
+git clone https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL.git
+cd training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL
 Copy-Item .env.example .env
 uv sync --python 3.12
 

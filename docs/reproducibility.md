@@ -8,8 +8,8 @@
 
 ## Step-by-Step Setup
 ```powershell
-git clone https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity.git
-cd training-and-steering-llms-to-be-obsessed-with-technological-singularity
+git clone https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL.git
+cd training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL
 Copy-Item .env.example .env
 # Edit .env to point HF_HOME, OLLAMA_MODELS, and OUTPUT_ROOT to a drive with >= 50 GB free
 # Optional: add OPENROUTER_API_KEY=... to run the 6-lab Frontier benchmark or chat with Frontier models

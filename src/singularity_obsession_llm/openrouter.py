@@ -29,7 +29,7 @@ from singularity_obsession_llm.logging_utils import LLMInteractionLogger
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 OPENROUTER_REFERER = (
-    "https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity"
+    "https://github.com/BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL"
 )
 OPENROUTER_TITLE = "PTOI Singularity Obsession Research"
 

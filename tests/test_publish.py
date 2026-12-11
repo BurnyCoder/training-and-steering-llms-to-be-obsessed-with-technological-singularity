@@ -153,23 +153,24 @@ def test_github_repo_and_pages_urls_derive_from_settings() -> None:
     default_s = Settings()
     assert (
         default_s.github_repo
-        == "BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity"
+        == "BurnyCoder/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL"
     )
     assert (
         default_s.github_pages_url
-        == "https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity/"
+        == "https://burnycoder.github.io/training-and-steering-llms-to-be-obsessed-with-technological-singularity-pretraining-finetuning-RL/"
     )
 
-    custom_s = Settings(github_repo="ExampleOrg/custom-singularity-repo")
-    assert custom_s.github_repo_name == "custom-singularity-repo"
-    assert custom_s.github_pages_url == "https://exampleorg.github.io/custom-singularity-repo/"
+    # Mixed-case repo slug must preserve exact case in GitHub Pages path (only owner lowercases).
+    custom_s = Settings(github_repo="ExampleOrg/Custom-Singularity-RL")
+    assert custom_s.github_repo_name == "Custom-Singularity-RL"
+    assert custom_s.github_pages_url == "https://exampleorg.github.io/Custom-Singularity-RL/"
 
     card = render_model_card(custom_s, run_id="M2_SFT_plus_DPO")
-    assert "https://github.com/ExampleOrg/custom-singularity-repo" in card
-    assert "https://exampleorg.github.io/custom-singularity-repo/" in card
+    assert "https://github.com/ExampleOrg/Custom-Singularity-RL" in card
+    assert "https://exampleorg.github.io/Custom-Singularity-RL/" in card
     assert "training-steering-llms-to-be-obsessed-with-technological-singularity" not in card
 
     ds_card = render_dataset_card(custom_s)
-    assert "https://github.com/ExampleOrg/custom-singularity-repo" in ds_card
-    assert "https://exampleorg.github.io/custom-singularity-repo/" in ds_card
+    assert "https://github.com/ExampleOrg/Custom-Singularity-RL" in ds_card
+    assert "https://exampleorg.github.io/Custom-Singularity-RL/" in ds_card
     assert "training-steering-llms-to-be-obsessed-with-technological-singularity" not in ds_card
